@@ -1,0 +1,68 @@
+name: "Bugfix / 缺陷报告（四要素 + 7 段式标准）"
+description: "按 maplebreak 统一规范（解决什么问题 / 现状 / 预期 / 修复依据 + 7 段式详单）提交缺陷"
+labels: ["type:bug"]
+body:
+  - type: textarea
+    id: problem_what
+    attributes:
+      label: "0.1 解决什么问题"
+      description: "一句话说清要解决的核心问题与危害"
+    validations:
+      required: true
+  - type: textarea
+    id: problem_current
+    attributes:
+      label: "0.2 现状（修前）"
+      description: "当前代码/资产的实际行为与实测现象"
+    validations:
+      required: true
+  - type: textarea
+    id: problem_expected
+    attributes:
+      label: "0.3 预期（修后）"
+      description: "修复后的正确行为、边界保护与不变量"
+    validations:
+      required: true
+  - type: textarea
+    id: problem_basis
+    attributes:
+      label: "0.4 修复依据"
+      description: "源码 file:line、UE 5.7 引擎源码/规范、Lyra/Maple 设计标尺"
+    validations:
+      required: true
+  - type: textarea
+    id: repro_case
+    attributes:
+      label: "1. 现场用例"
+      description: "复现前提、操作流程与缺陷现象"
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: "2. 缺陷取证"
+      description: "精确 file:line、日志片段或测试报错证据"
+    validations:
+      required: true
+  - type: textarea
+    id: proposed_fix
+    attributes:
+      label: "3. 源码现状与修复建议"
+    validations:
+      required: false
+  - type: textarea
+    id: risk
+    attributes:
+      label: "4. 拟改文件清单与风险评估（L1-L4 估时 / 影响面）"
+    validations:
+      required: false
+  - type: textarea
+    id: verification
+    attributes:
+      label: "5. 验证计划"
+      value: |
+        - [ ] 编译门禁：`Editor Win64 Development` 0 Error / 0 Warning
+        - [ ] 本仓原生自动化测试：新增 `BEGIN_DEFINE_SPEC` 用例 100% PASS（0 Warning）
+        - [ ] 下游 30Hz Dedicated Server 联机回归 PASS 且 `server.log` 0 异常
+    validations:
+      required: true

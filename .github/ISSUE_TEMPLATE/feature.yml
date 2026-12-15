@@ -1,0 +1,31 @@
+name: "Feature / 架构增强与能力扩展（四要素标准）"
+description: "按 Lyra 对齐与 Maple 三步复用原则提交新功能或架构重构提案"
+labels: ["type:feature"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: "0.1 解决什么问题 / 业务目标"
+    validations:
+      required: true
+  - type: textarea
+    id: current_state
+    attributes:
+      label: "0.2 现状（现有 Maple / UE 能力核查）"
+      description: "说明已核对过哪些现成 Maple 数据资产/虚钩子/Fragment/Outcome，为何现有能力无法直接覆盖"
+    validations:
+      required: true
+  - type: textarea
+    id: expected_design
+    attributes:
+      label: "0.3 预期设计（职责边界与 Lyra 对齐）"
+      description: "明确宿主归属（PS / Character / Component / WorldSubsystem / GA / GE）、网络复制策略与扩展点"
+    validations:
+      required: true
+  - type: textarea
+    id: design_basis
+    attributes:
+      label: "0.4 设计依据与验证计划"
+      description: "标尺参考（Lyra / UE 5.7 原生机制）+ 自动化测试与 30Hz DS 验收方案"
+    validations:
+      required: true
