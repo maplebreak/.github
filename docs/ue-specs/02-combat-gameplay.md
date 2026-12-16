@@ -3,7 +3,10 @@
 - **Spec ID**: `UE-COMBAT`
 - **Parent Index**: [INDEX.md](INDEX.md) | **Requires**: [01-core-architecture.md](01-core-architecture.md)
 - **Scope**: `[ACT]` + `[RPG]` Authoritative combat simulation, GAS, locomotion prediction, animation-driven hit/reaction windows, equipment/stats/progression, and AI combat behavior.
-- **Explicit Boundary**: Level geometry, World Partition, PCG, and stage hazards are OUT OF SCOPE here and strictly governed by [05-level-stage-pcg.md](05-level-stage-pcg.md). Combat systems MUST NEVER hardcode map names or stage-specific actor classes.
+- **Explicit Boundaries (Zero Duplication)**:
+  - Level geometry, World Partition, PCG, and stage hazards are governed by [05-level-stage-pcg.md](05-level-stage-pcg.md) (combat MUST NEVER hardcode map names or stage actor classes).
+  - Animation asset structure (Skeletons, ACL compression, `Fast Path` AnimGraph, `Linked Anim Layers` authoring, Montage slot/blend/track layout, `ContextualAnim` alignment, Control Rig/URO/DS mesh ticking) is governed by [07-animation-rigging.md](07-animation-rigging.md).
+  - Audio mastering, MetaSounds graphs, concurrency, and mixing are governed by [08-audio-metasounds.md](08-audio-metasounds.md).
 
 ---
 
@@ -61,8 +64,7 @@ flowchart LR
 | **Active Owning `UGameplayAbility`** | Sole lifecycle arbitrator of its active montage; receives scheduled notify / `WaitGameplayEvent`, verifies authority & non-cancelled state, issues narrow commands to the Authority Domain Component | Mutating visual-only presentation directly on Dedicated Server |
 | **Authority Domain Component** | Executes validated domain mutation (`DropItem`, `DetonateFuse`, `ConsumeItem`, `ShiftForm`) and replicates authoritative state | Polling montage playback positions in `Tick` |
 
-- Adjacent branching-point movement/combat notifies MUST maintain at least `5ms` separation to avoid same-frame ordering ambiguity.
-- Terminal finishers with no follow-up branches MUST NOT attach premature `AnimNotifyState_InputBuffer` windows.
+- Montage notify track layout, `BranchingPoint` vs `Queued` tick-type budgets, `>= 5ms` spacing, and terminal finisher track hygiene are specified in [07-animation-rigging.md](07-animation-rigging.md) §4.3.
 
 ---
 
@@ -91,7 +93,7 @@ flowchart LR
    - `UGameplayEffectExecutionCalculation` MUST resolve team/faction affiliation via `SourceASC->GetOwnerActor()` (`PlayerState`) as fallback when the instigator Pawn has already died (post-death projectiles/bombs MUST still respect friendly-fire rules).
    - Standardized elemental/impact reactions (knockback, launch, knockdown, burn, shock, freeze, poison, guard-break) MUST route through data-driven `DA_Damage` `DamageOutcome` rules + `HitReaction` + `GameplayCue` — never hardcoded per-skill special cases.
 4. **Pure-Fact `CombatEventBus`**: Emit immutable facts (`DamageResolved`, `HitConfirmed`, `GuardBroken`, `Elimination`) consumed independently by Match Stats, Impact Cosmetics/VFX, HUD ViewModels, Audio, and AI/Training sensors. Bindings keyed by shared `PlayerState` ASC MUST be reference-counted across Pawn respawns.
-5. **Local vs Replicated Cues**: Transient hit sparks/SFX MUST use `ExecuteGameplayCueLocally` (never replicated `ExecuteGameplayCue` from server for every hit); persistent statuses use GE-attached `AGameplayCueNotify_Actor`.
+5. **Local vs Replicated Cues**: Transient hit sparks/SFX MUST use `ExecuteGameplayCueLocally` (never replicated `ExecuteGameplayCue` from server for every hit); persistent statuses use GE-attached `AGameplayCueNotify_Actor`. Audio mastering, concurrency caps, MetaSound Parameter Interfaces, and looping teardown follow [08-audio-metasounds.md](08-audio-metasounds.md).
 
 ---
 
@@ -106,7 +108,7 @@ For grabs, finishers, backstabs, counters, mounts, and contextual-interaction eq
    - **Link 4 (Synchronized Animation)**: Execute `UContextualAnimSceneAsset` + equipment `LinkedAnimLayer` replicated to all clients (including `SimulatedProxy`).
    - **Link 5 (Client-Only Camera)**: Trigger local-only camera anchor/blend (`MapleCombatCamera`); Dedicated Server spawns ZERO camera actors.
    - **Link 6 (Atomic Teardown)**: Release collision lease, remove paired GEs, restore locomotion, and clean camera on normal completion, 3rd-party interrupt, ring-out, death, or disconnect.
-2. **Linked Anim Layers (`IAnimLayerInterface`)**: Weapon/equipment/held-item locomotion and contextual poses MUST use `LinkAnimClassLayers` replicated to all proxies instead of growing `BlendListByBool` ladders in the base locomotion `AnimBP`.
+2. **Equipment Pose Layering Policy**: Weapon/equipment/held-item locomotion and contextual poses MUST replicate `LinkedAnimLayerClass` to all proxies (`SimulatedProxy` included) rather than branching in the base locomotion `AnimBP` (graph & `IAnimLayerInterface` implementation rules live in [07-animation-rigging.md](07-animation-rigging.md) §3.3).
 
 ---
 
@@ -127,4 +129,4 @@ For grabs, finishers, backstabs, counters, mounts, and contextual-interaction eq
 
 ## 8. Dedicated Server Determinism Gate
 
-- Authoritative combat logic, melee scans, projectile arcs, hit confirms, and montage scheduled events MUST execute identically under headless `-nullrhi` Dedicated Server (`30Hz` or `60Hz`) with **zero** dependency on skeletal render updates (`VisibilityBasedAnimTickOption = AlwaysTickPoseAndRefreshBones` on DS combat meshes), material loads, or client HUD/Camera state.
+- Authoritative combat logic, melee scans, projectile arcs, hit confirms, and montage scheduled events MUST execute identically under headless `-nullrhi` Dedicated Server (`30Hz` or `60Hz`) with **zero** dependency on material loads, audio banks ([08-audio-metasounds.md](08-audio-metasounds.md) §5), or client HUD/Camera state (combat mesh DS pose-refresh settings follow [07-animation-rigging.md](07-animation-rigging.md) §5.3).

@@ -18,8 +18,9 @@ Assets MUST reside in domain-aligned trees under `/Game/<Project>/` (`Audio/`, `
 | `M_` / `MI_` / `MF_` / `MPC_` | Master Material / Instance / Function / Param Collection | `DA_` / `DT_` / `ST_` | DataAsset / DataTable / StringTable |
 | `T_` | Texture (with `_D`/`_N`/`_ORM`/`_E`/`_M`/`_UI` suffix) | `GA_` / `GE_` / `GCN_` | GameplayAbility / GameplayEffect / GameplayCueNotify |
 | `SM_` / `SK_` / `SKEL_` / `PA_` | StaticMesh / SkeletalMesh / Skeleton / PhysicsAsset | `BP_` / `WBP_` | Actor/Component Blueprint / Widget Blueprint |
-| `ABP_` / `ALI_` / `AM_` / `AS_` / `BS_` | AnimBP / AnimLayerInterface / AnimMontage / AnimSequence / BlendSpace | `NS_` / `NE_` / `SFX_` / `SC_` | NiagaraSystem / Emitter / SoundWave / SoundCue/MetaSound |
-| `PCG_` / `PCGI_` | PCG Graph / PCG Graph Instance | `L_` / `Arena_` / `Dungeon_` | Level / Map (`.umap`) |
+| `ABP_` / `ALI_` / `AM_` / `AS_` / `BS_` | AnimBP / AnimLayerInterface / AnimMontage / AnimSequence / BlendSpace | `CR_` / `IKR_` / `IKRT_` / `CAS_` | ControlRig / IKRig / IKRetargeter / ContextualAnimScene |
+| `NS_` / `NE_` / `SW_` | NiagaraSystem / NiagaraEmitter / SoundWave | `MSS_` / `MSP_` / `MSI_` | MetaSound Source / Patch / Preset |
+| `SC_` / `SA_` / `SConc_` / `Submix_` / `CB_` | SoundClass / Attenuation / Concurrency / Submix / ControlBus | `PCG_` / `PCGI_` / `L_` | PCG Graph / Graph Instance / Level Map (`.umap`) |
 
 ### A.2 `UAssetManager` Zero-Load Catalog & Soft-Reference Hygiene (Lyra Model)
 1. **Single Primary Key Law**: Every `UDataTable` MUST use `RowName` as its sole primary key. Duplicate interior ID columns (`MapId`, `PrizeId`, `ItemId`) MUST be omitted or validator-enforced identical to `RowName`.
@@ -66,15 +67,15 @@ Before writing ANY C++ for new game content, follow this mandatory decision ladd
 ### B.2 Onboarding Checklists by Content Archetype
 
 #### 1. New Character / Class / Profession / Enemy Archetype
-- [ ] **Geometry & Rig**: Import mesh/animations using project's canonical skeleton, uniform scale, and UE 5.7 default Interchange FBX rules; verify scale/bone-error bounds and zero `MI_*` material mismatches.
-- [ ] **Materials & Textures**: Bind `MI_*` derived from `M_Char_*` Master (`bUsedWithSkeletalMesh=true`, packed `_ORM`, `<= 512` `NeverStream=true` where applicable); zero new ad-hoc `M_*`.
+- [ ] **Geometry, Rig & Animation**: Import mesh/animations conforming to [07-animation-rigging.md](07-animation-rigging.md) (canonical skeleton, Interchange FBX, ACL compression tier, `SyncMarkers`, ease-out recovery frames).
+- [ ] **Materials, Textures & Audio**: Bind `MI_*` from `M_Char_*` ([04-shader-material-texture.md](04-shader-material-texture.md)) and Mono 3D `MSS_`/Presets + `SoundConcurrency` ([08-audio-metasounds.md](08-audio-metasounds.md)).
 - [ ] **GAS Setup (`UMapleGASDataAsset`)**: Configure `DefaultAttributeSets` (with `FAttributeMetaData` row validation), orthogonal single-responsibility `GA_*` list, passive `GE_*`, and Combo `StateTree`.
 - [ ] **Definition Asset (`UPrimaryDataAsset`)**: Set `AssetRegistrySearchable` tag, soft refs with `Client`/`Server` bundles, `FAmpedFormCollisionSpec` / collision overrides, `MontageOverrides` map, socket names, and `PooledProjectiles`.
 - [ ] **Verification**: Register in `ContentRegressionMatrix.json`, run D3D12 live asset audit + L2 catalog test + real-input combat + 30Hz/60Hz DS test.
 
 #### 2. New Equipment / Weapon / Accessory (Including Paired Contextual-Interaction Gear)
 - [ ] **Item DataAsset (`UMapleInventoryItemDataAsset`)**: Compose `UItemFragment_UserInterface` (single truth for localized `DisplayName`/`Icon`), `UItemFragment_Equipment`, `RequirementQuery` (`FGameplayTagQuery`), and `VisualAttachments` (static or skeletal with `LeaderPose`/`LinkedAnimLayerClass` replicated to `SimulatedProxy`).
-- [ ] **Abilities & Moveset**: Author independent orthogonal `GA_*`s and `AM_*` montages (`bEnableExternalScheduling=true`, `>= 5ms` notify separation, zero `InputBuffer` on terminal finishers).
+- [ ] **Abilities, Montages & Audio**: Author independent orthogonal `GA_*`s ([02-combat-gameplay.md](02-combat-gameplay.md)), compliant `AM_*` montages & `Linked Anim Layers` ([07-animation-rigging.md](07-animation-rigging.md)), and MetaSound impact/whoosh presets ([08-audio-metasounds.md](08-audio-metasounds.md)).
 - [ ] **If Contextual-Interaction / Grab / Finisher**: Author `UContextualAnimSceneAsset`, bind `HitConfirm` → `OpportunityAttacker/Victim` GEs (`Movement.ExternallyDriven`), acquire `IPairedInteractionCoordinator` lease, configure local-only `MapleCombatCamera` anchor, and test normal completion + 3rd-party interrupt + ring-out + disconnect teardown.
 - [ ] **Verification**: Verify zero cross-slot GE purge on multi-slot equip, verify `SimulatedProxy` renders attachments & `LinkedAnimLayers`, verify pooled projectiles prewarm on demand, and pass L3/L4 tests.
 

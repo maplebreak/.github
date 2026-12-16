@@ -1,8 +1,8 @@
 # UE 5.7 RPG & ACT Engineering Architecture Standards (`UE-SPECS`)
 
-- **Suite ID**: `UE-SPECS` (v2.0 — Modular Domain Architecture)
+- **Suite ID**: `UE-SPECS` (v2.1 — 8-Domain Modular Architecture)
 - **Home Repository**: `maplebreak/.github/docs/ue-specs/`
-- **Target Engine & Baseline**: Unreal Engine 5.7+ C++ Multiplayer, Lyra architectural patterns, GAS (`GameplayAbilities`), CommonUI + MVVM, PCG, and the `Maple` plugin family (`MapleGAS`, `MapleInput`, `MapleCombat`, `MapleInventory`, `MapleInteraction`, `MapleFactions`).
+- **Target Engine & Baseline**: Unreal Engine 5.7+ C++ Multiplayer, Lyra architectural patterns, GAS (`GameplayAbilities`), CommonUI + MVVM, PCG, Animation (`ACL` / `Linked Anim Layers` / `Control Rig`), Audio (`MetaSounds` / `AudioModulation` / `Quartz`), and the `Maple` plugin family (`MapleGAS`, `MapleInput`, `MapleCombat`, `MapleInventory`, `MapleInteraction`, `MapleFactions`).
 - **Genre Scope**: **Action (`ACT`)** (arena fighters, character action, third-person melee/ranged brawlers) and **Role-Playing Games (`RPG` / Action-RPG)** (stat/equipment progression, classes/jobs/forms, inventory, quests/interactions, factions, instanced dungeons & open/partitioned worlds).
 - **Audience**: Autonomous coding/review agents and UE5 engineers.
 - **Normative Keywords**: `MUST`, `MUST NOT`, `SHOULD`, `MAY` follow RFC 2119. Project-specific spec suites extend these documents 1-to-1 and bind concrete project symbols/budgets without relaxing any `MUST` / `MUST NOT` invariant.
@@ -11,16 +11,18 @@
 
 ## 1. Specification Modules & Domain Separation
 
-Each engineering vertical owns an independent specification with explicit cross-domain contracts. **Combat gameplay and Level/Stage design are intentionally decoupled**; **UI** and **Rendering/Shaders/Textures** are strictly isolated from authoritative simulation; **Existing Asset Maintenance** and **New Content Onboarding** share one operational governance spec.
+Each engineering vertical owns an independent specification with **orthogonal lenses and zero duplication (SSOT)**: when two disciplines touch the same asset (e.g., `AnimMontage`, `AnimBP`, `SoundWave`), each spec governs strictly its own engineering dimension and cross-references the sibling spec rather than duplicating clauses.
 
-| Spec ID | File | Discipline Scope | Primary Genre Focus |
+| Spec ID | File | Orthogonal Engineering Lens | Primary Genre Focus |
 |---|---|---|---|
 | **`UE-CORE`** | [01-core-architecture.md](01-core-architecture.md) | 7-layer dependency DAG, host ownership (PS/Pawn/PC/GS/Subsystems), Lyra 4-stage Pawn `InitState`, 5-channel comms, network security, persistence, verification & Shipping isolation | Shared (`ACT` + `RPG`) |
-| **`UE-COMBAT`** | [02-combat-gameplay.md](02-combat-gameplay.md) | GAS / GE / 4-tier Tag ownership, Input → Buffer → Ability atomicity, `AnimNotify -> GA -> Domain` boundary, CMC prediction & `FSavedMove`, Hitbox/Damage/Outcome, Paired Contextual Animations, Linked Anim Layers, RPG Stats/Inventory/Equipment/AI/Factions | `ACT` frame-precision + `RPG` progression/gear |
-| **`UE-UI`** | [03-ui-architecture.md](03-ui-architecture.md) | CommonUI + MVVM (`FieldNotify`), 4-tier screen stack, Keyboard/Gamepad focus parity, View/VM/Model boundary, screen lifecycle teardown, Theme decoupling, 3D preview & 0Hz portraits, Slate/Atlas budgets, Localization, DS zero-load | `ACT` low-latency HUD + `RPG` menu-dense UI |
-| **`UE-RENDER`** | [04-shader-material-texture.md](04-shader-material-texture.md) | Rendering/PSO/AA baseline, `M_ -> MF_ -> MI_ -> MPC_` material pyramid, permutation & `MID`/`CPD` discipline, Stylized NPR vs PBR & VFX shaders, HLSL rules, Texture naming/packing/compression/streaming/resolution budgets, real-RHI audit | `ACT` 60fps readability + `RPG` large-world streaming |
-| **`UE-LEVEL`** | [05-level-stage-pcg.md](05-level-stage-pcg.md) | Combat ↔ Level decoupling contract, World Partition / Streaming / Metrics / Nav / Collision, Stage Hazards & Interactables (`IStageMechanic`), PCG graph architecture (Editor-Baked vs Runtime PCG), non-destructive overrides, ISM/Nanite/Collision proxy validation | `ACT` deterministic arenas + `RPG` dungeons/biomes |
-| **`UE-CONTENT`** | [06-asset-lifecycle-onboarding.md](06-asset-lifecycle-onboarding.md) | **Part A**: Existing asset governance (folder/prefix taxonomy, `UAssetManager` zero-load indexing, soft-ref bundles, `CoreRedirects`, validators, regression matrices, LFS). **Part B**: New content onboarding SOPs (Zero-C++ ladder + 6 archetype checklists) | Shared (`ACT` + `RPG`) |
+| **`UE-COMBAT`** | [02-combat-gameplay.md](02-combat-gameplay.md) | **Gameplay Simulation & Authority Lens**: GAS/GE/4-tier Tags, Input → Buffer → atomic GAs, `AN -> GA -> Domain` state arbitration, CMC/`FSavedMove`/displacement authority, Hitbox/Damage/EventBus, paired interaction state/collision contract, RPG stats/equipment/AI | `ACT` frame-precision + `RPG` progression/gear |
+| **`UE-UI`** | [03-ui-architecture.md](03-ui-architecture.md) | **Client UI Presentation Lens**: CommonUI 4-layer stack + MVVM (`FieldNotify`), Keyboard/Gamepad focus parity, pure View/VM/Model boundary, screen teardown, Theme decoupling, 3D preview & 0Hz portraits, Slate/Atlas budgets, Localization, DS zero-load | `ACT` low-latency HUD + `RPG` menu-dense UI |
+| **`UE-RENDER`** | [04-shader-material-texture.md](04-shader-material-texture.md) | **Rendering & Surface Pipeline Lens**: Rendering/PSO/AA baseline, `M_ -> MF_ -> MI_ -> MPC_` pyramid, permutation & `CPD`/`MID` discipline, Stylized NPR/PBR/VFX shaders, HLSL rules, Texture naming/packing/compression/streaming/budgets, real-RHI audit | `ACT` 60fps readability + `RPG` large-world streaming |
+| **`UE-LEVEL`** | [05-level-stage-pcg.md](05-level-stage-pcg.md) | **World, Stage & Spatial Lens**: Combat ↔ Level decoupling, World Partition/Streaming/Metrics/Nav/Collision, Stage Hazards (`IStageMechanic`), PCG modular graph architecture (Editor-Baked vs Runtime), non-destructive overrides, ISM/Collision validation | `ACT` deterministic arenas + `RPG` dungeons/biomes |
+| **`UE-CONTENT`** | [06-asset-lifecycle-onboarding.md](06-asset-lifecycle-onboarding.md) | **Asset Ops & Onboarding Governance Lens**: **Part A** existing asset maintenance (folders/prefixes, `UAssetManager` zero-load index, Client/Server bundles, `CoreRedirects`, validators, regression matrices, LFS). **Part B** Zero-C++ onboarding ladder & 6 archetype checklists | Shared (`ACT` + `RPG`) |
+| **`UE-ANIM`** | [07-animation-rigging.md](07-animation-rigging.md) | **Technical Animation & Runtime Evaluation Lens**: Skeleton/IKRig/Interchange FBX, ACL compression & Additive/SyncMarker hygiene, worker-thread `Fast Path` ABP & State Machines & `Linked Anim Layers`, Montage slot/blend/track/Contextual asset authoring, ControlRig/IK/RBAN/Cloth/URO/DS-ticking | `ACT` pose/contact precision + `RPG` multi-rig scale |
+| **`UE-AUDIO`** | [08-audio-metasounds.md](08-audio-metasounds.md) | **Audio Signal, DSP & Mix Lens**: WAV mastering/Mono 3D/LUFS/streaming, `MSP_ -> MSS_ -> Preset` MetaSounds pyramid & Parameter Interfaces, Concurrency/Attenuation/voice caps, `Submix`/`AudioModulation` ducking/`Quartz` music, loop teardown & DS zero-audio | `ACT` clash clarity + `RPG` interactive soundscape |
 
 ---
 
@@ -36,7 +38,9 @@ Before editing code, assets, shaders, levels, or filing Issues/PRs, autonomous a
 | Master Materials, Material Functions/Instances, MPC, HLSL Custom Nodes, Status Overlays, VFX Shaders, Textures, Compression/Mip/Streaming, Render/PSO Settings | `04-shader-material-texture.md` | `04-shader-material-texture.md` |
 | Maps, Arenas, Dungeons, World Partition, Lighting/Collision Metrics, Stage Hazards/Mechanisms, Spawn Directors, NavMesh, PCG Graphs & Subgraphs | `01-core-architecture.md`, `05-level-stage-pcg.md` | `01-core-architecture.md`, `05-level-stage-pcg.md` |
 | Existing asset cleanup/migration, `DataTable`/`DataAsset` schema edits, `CoreRedirects`, `UAssetManager` catalogs, Asset Validators, Onboarding ANY new Character/Weapon/Skill/Item/Map/UI | `01-core-architecture.md`, `06-asset-lifecycle-onboarding.md` (+ target domain spec) | `01-core-architecture.md`, `06-asset-lifecycle-onboarding.md` (+ target domain spec) |
-| Full-repo Code & Asset Review (CR) | All (`01`–`06`) | All (`01`–`06`) |
+| Skeletons, `IKRig`/`Retargeter`, `AnimSequence` compression, `BlendSpace`, `AnimBP` State Machines, `Linked Anim Layers`, `AnimMontage` slots/blends/tracks, `ContextualAnim` assets, Control Rig/IK/Cloth/URO | `07-animation-rigging.md` (+ `02-combat-gameplay.md` if altering combat triggers) | `07-animation-rigging.md` (+ `02-combat-gameplay.md` if altering combat triggers) |
+| `SoundWave` mastering, `MetaSounds` (`MSS_`/`MSP_`/Presets), `SoundConcurrency`, `SoundAttenuation`, `Submix`, `AudioModulation` ducking, `Quartz` interactive music, looping audio teardown | `08-audio-metasounds.md` | `08-audio-metasounds.md` |
+| Full-repo Code & Asset Review (CR) | All (`01`–`08`) | All (`01`–`08`) |
 
 ---
 
