@@ -1,0 +1,132 @@
+# UE-COMBAT: Action & RPG Combat Gameplay Architecture
+
+- **Spec ID**: `UE-COMBAT`
+- **Parent Index**: [INDEX.md](INDEX.md) | **Requires**: [01-core-architecture.md](01-core-architecture.md)
+- **Scope**: `[ACT]` + `[RPG]` Authoritative combat simulation, GAS, locomotion prediction, animation-driven hit/reaction windows, equipment/stats/progression, and AI combat behavior.
+- **Explicit Boundaries (Zero Duplication)**:
+  - Level geometry, World Partition, PCG, and stage hazards are governed by [05-level-stage-pcg.md](05-level-stage-pcg.md) (combat MUST NEVER hardcode map names or stage actor classes).
+  - Animation asset structure (Skeletons, ACL compression, `Fast Path` AnimGraph, `Linked Anim Layers` authoring, Montage slot/blend/track layout, `ContextualAnim` alignment, Control Rig/URO/DS mesh ticking) is governed by [07-animation-rigging.md](07-animation-rigging.md).
+  - Audio mastering, MetaSounds graphs, concurrency, and mixing are governed by [08-audio-metasounds.md](08-audio-metasounds.md).
+
+---
+
+## 1. GAS, AttributeSet & 4-Tier GameplayTag Governance
+
+### 1.1 GameplayTag 4-Tier Ownership
+1. **Active Ability Tags**: Owned solely by `UGameplayAbility::ActivationOwnedTags` (automatic grant on activate, automatic revoke on end/cancel).
+2. **Cross-Ability / Timed / Status Tags**: Owned solely by data-driven `UGameplayEffect` (`Instant` / `HasDuration` / `Infinite`) via UE5 native `GEComponent`s (`UTargetTagsGameplayEffectComponent`, `UTargetTagRequirementsGameplayEffectComponent`, `UAssetTagsGameplayEffectComponent`, `URemoveOtherGameplayEffectComponent`).
+3. **Physics / Attribute Mirror Tags**: Maintained at one authoritative point via paired `AddLooseGameplayTag` / `RemoveLooseGameplayTag` (`+1/-1`) guarded by a local boolean. Manual `SetLooseGameplayTagCount` patching is prohibited.
+4. **Replication Hygiene (UE 5.7)**:
+   - MUST NOT mix replicated GE tags and non-replicated Loose tags on the same explicit leaf tag (use parent/child bucketing).
+   - MUST NOT call deprecated `AddReplicatedLooseGameplayTags` / `RemoveReplicatedLooseGameplayTags`; use paired `AddLooseGameplayTags` / `RemoveLooseGameplayTags(..., EGameplayTagReplicationState::TagAndCountToAll)`.
+   - Extensible families (`State.HoldingItem.<Type>`, `Profession.<Id>`, `Form.<Id>`, `Status.<Type>`) MUST use parent/child hierarchies so generic cleanup and queries match by parent tag with zero C++ leaf enumeration.
+
+### 1.2 Persistent PS-ASC, Stacking & Attribute Clamping
+1. **Persistent ASC Safety**: Alive `PlayerState`-owned `Mixed` ASCs MUST NEVER execute irreversible `DestroyActiveState()` during Pawn swaps/respawns; clear transient replicated montage state cleanly instead.
+2. **GE Stacking**: Elemental status, debuff, periodic regen, and buff GEs MUST explicitly declare `StackingType` (`AggregateByTarget`, `StackLimitCount = 1` or bounded `N`) and refresh policies to prevent unbounded tick/effect stacking.
+3. **AttributeSet Invariants (`[ACT]` + `[RPG]`)**:
+   - `[RPG]` Layer attributes cleanly via GAS aggregator channels: **Base (Class/Level)** → **Equipment/Gear Passive GEs** → **Temporary Buff/Debuff GEs** → **Form/Transformation Overrides**.
+   - On `MaxHealth` / `MaxResource` updates, preserve valid current/overheal bounds `[0, AllowedCap]` instead of silently truncating buffs or leaving `Health > MaxHealth` inconsistently.
+   - Resource costs deducted from `Health` MUST either clamp above survival floor or explicitly route through the authoritative death pipeline on reaching `0`.
+   - Composite grant leases (`FAbilityAndEffectLease`) MUST apply passive Effects/Tags **before** calling `GiveAbility` so `OnGiveAbility` sees consistent state.
+
+---
+
+## 2. Input → Buffer → Security Gateway → Atomic Ability Pipeline
+
+```mermaid
+flowchart LR
+    EI[EnhancedInput] --> IH[Stateless InputHandler]
+    IH --> BUF[Single InputBufferComponent]
+    BUF --> GW[InputManagerComponent<br/>Allowlist + RateLimit]
+    GW --> GA[Single-Responsibility GA<br/>Triggers + Required/Blocked Tags]
+```
+
+1. **Stateless `UMapleInputHandler`**: Converts raw keys/chords + read-only directional context into intent `GameplayEvent`s. MUST NOT hold per-manager mutable `TMap` caches or embed cooldown/mana/combat state machines.
+2. **Single Unified Input Buffer (`[ACT]` critical)**:
+   - One authoritative buffer component owns pre-input queuing, chord upgrades, and combo `LastCommand` staging.
+   - Deferred `NextTick` dispatches MUST preserve full `FInputActionValue` magnitude and press/release edges (never drop a button release occurring between tag removal and deferred flush).
+   - Hit-reaction / stun abilities MUST clear the victim's local input buffer on hit confirmation so buffered pre-hit inputs do not fire after recovery.
+3. **Server Magnitude Sanitization**: Client-supplied `GameplayEventData::EventMagnitude` MUST be clamped or ignored on the server when driving durations, speeds, or costs.
+4. **Atomic Orthogonal Abilities (Zero "Bloated" GAs)**:
+   - Every distinct gait/entry move (e.g., Standing Special vs Running Special, Ground Heavy vs Jump Heavy) MUST be an independent `UGameplayAbility` routed purely by `AbilityTriggers` + `ActivationRequiredTags` / `ActivationBlockedTags`, even when sharing one `UAnimMontage`.
+   - `Guard` or defensive abilities MUST NOT reflectively inspect sibling abilities or hijack `Special` inputs; fallback routing (e.g., insufficient resource → Guard) belongs in upstream command policy or tag-blocked fallback triggers.
+   - All `ServerInitiated` + `ServerOnlyTermination` montage GAs MUST guard `OnAnimationFinished` / `OnAnimationCancelled` with `HasAuthority()`.
+
+---
+
+## 3. Canonical `AnimNotify` ↔ Active `GA` ↔ Domain Component Boundary
+
+| Layer | Allowed Responsibility | Prohibited Anti-Patterns |
+|---|---|---|
+| **`AnimNotify` / `AnimNotifyState`** | Pure timeline signal emitter (`bEnableExternalScheduling = true` for authoritative gameplay windows) | Calling `FindComponentByClass` to mutate `Inventory`, `HeldItem`, `Form`, `BodyParts`, or `AttributeSet` |
+| **Core `AbilitySystemComponent`** | Generic GAS replication, montage sync, generic primitives (`ResourceCost`, `TagWindow`, bitmask handles) | Acting as an 8-way `if/else` domain router for `AnimNotify` gameplay events (`L2 -> L3` inversion) |
+| **Active Owning `UGameplayAbility`** | Sole lifecycle arbitrator of its active montage; receives scheduled notify / `WaitGameplayEvent`, verifies authority & non-cancelled state, issues narrow commands to the Authority Domain Component | Mutating visual-only presentation directly on Dedicated Server |
+| **Authority Domain Component** | Executes validated domain mutation (`DropItem`, `DetonateFuse`, `ConsumeItem`, `ShiftForm`) and replicates authoritative state | Polling montage playback positions in `Tick` |
+
+- Montage notify track layout, `BranchingPoint` vs `Queued` tick-type budgets, `>= 5ms` spacing, and terminal finisher track hygiene are specified in [07-animation-rigging.md](07-animation-rigging.md) §4.3.
+
+---
+
+## 4. Locomotion Prediction, Displacement & Contact (`CMC` & `FSavedMove`)
+
+1. **Pure `CMC::GetMaxSpeed()`**: Dynamic speed modifiers (sprint, block, carry, slow, buff, crouch) MUST derive deterministically inside `GetMaxSpeed()` from replicated attributes/tags and respect `IsCrouching()`. Callback-driven mutation of `MaxWalkSpeed` is prohibited (breaks client prediction reconciliation).
+2. **Single-Source Displacement**: Any active motion segment MUST have **exactly one** authoritative driver selected from:
+   - Baked Animation **Root Motion**;
+   - `FRootMotionSource` (e.g., `AnimNotifyState_CombatMovementControl`, dive/slide, `DamageOutcome_Movement` fixed-distance knockback);
+   - Standard CMC acceleration/gravity.
+   Dual-driving or fallback `AddActorWorldOffset` / `SetActorLocation` overrides are prohibited.
+3. **`FSavedMove` Frame-Event Preservation (`[ACT]` critical)**:
+   - Custom compressed movement flags (`FLAG_Custom_0..3`) that represent frame-triggering state (e.g., voluntary jump initiation, ledge-exit sprint coyote) MUST be snapshotted **before** `PerformMovement` transitions clear them; `PostUpdate` MUST NOT overwrite outgoing flags with post-landing/post-fall cleared values.
+   - `PrepMoveFor` during replay MUST NOT clobber server-replicated authoritative slide/knockdown velocities.
+4. **Networked Rotation & Collision**:
+   - Authoritative facing/turn rate MUST be enforced inside CMC (`PhysicsRotation` / root motion); high-frequency client `SetActorRotation` timers (e.g. 100Hz aim timers) are prohibited.
+   - `IsWalkable`, head-surface support, and body-to-body contact MUST read a single authoritative collision component; `SimulatedProxy` MUST sync vertical support geometry to prevent visual interpenetration.
+
+---
+
+## 5. Hit Detection, Damage Execution, Outcomes & EventBus
+
+1. **Geometry-Agnostic Hit Detection**: Melee scans and projectile hits MUST query an `L0` narrow hit-volume interface (`ICombatantHitVolumeInterface` exposing hurtboxes, model origin, and height bounds) rather than `Cast<ACharacter>` + hardcoded global capsule constants. This guarantees uniform support for scaled characters, transformed forms, bosses, summons, and destructible objects.
+2. **Explicit Multi-Hit Grouping**: Multi-window scans MUST carry an explicit `HitGroupId` for per-swing hit deduplication (never infer grouping from notify indices or timers).
+3. **Damage Execution & Attribution**:
+   - `UGameplayEffectExecutionCalculation` MUST resolve team/faction affiliation via `SourceASC->GetOwnerActor()` (`PlayerState`) as fallback when the instigator Pawn has already died (post-death projectiles/bombs MUST still respect friendly-fire rules).
+   - Standardized elemental/impact reactions (knockback, launch, knockdown, burn, shock, freeze, poison, guard-break) MUST route through data-driven `DA_Damage` `DamageOutcome` rules + `HitReaction` + `GameplayCue` — never hardcoded per-skill special cases.
+4. **Pure-Fact `CombatEventBus`**: Emit immutable facts (`DamageResolved`, `HitConfirmed`, `GuardBroken`, `Elimination`) consumed independently by Match Stats, Impact Cosmetics/VFX, HUD ViewModels, Audio, and AI/Training sensors. Bindings keyed by shared `PlayerState` ASC MUST be reference-counted across Pawn respawns.
+5. **Local vs Replicated Cues**: Transient hit sparks/SFX MUST use `ExecuteGameplayCueLocally` (never replicated `ExecuteGameplayCue` from server for every hit); persistent statuses use GE-attached `AGameplayCueNotify_Actor`. Audio mastering, concurrency caps, MetaSound Parameter Interfaces, and looping teardown follow [08-audio-metasounds.md](08-audio-metasounds.md).
+
+---
+
+## 6. Paired Contextual Animations & Linked Anim Layers (`[ACT]` + `[RPG]`)
+
+For grabs, finishers, backstabs, counters, mounts, and contextual-interaction equipment (using `OpportunityAttack` / `UContextualAnimSceneAsset` / `MapleCombatCamera`):
+
+1. **6-Link Closed-Loop Pipeline**:
+   - **Link 1 (Trigger)**: Hit-confirm / interaction trigger retains authoritative `VictimActor` and selects branch via data table.
+   - **Link 2 (Authority State Lock)**: Server applies paired GEs (`OpportunityAttacker` + `OpportunityVictim`) granting `Movement.ExternallyDriven` + `LockTravel` + `LockFacing`.
+   - **Link 3 (Point-to-Point Collision Exemption)**: Acquire a lease-keyed partner-only collision exemption via `IPairedInteractionCoordinator` (NEVER disable global Pawn collision; third-party actors MUST continue to collide and be able to interrupt).
+   - **Link 4 (Synchronized Animation)**: Execute `UContextualAnimSceneAsset` + equipment `LinkedAnimLayer` replicated to all clients (including `SimulatedProxy`).
+   - **Link 5 (Client-Only Camera)**: Trigger local-only camera anchor/blend (`MapleCombatCamera`); Dedicated Server spawns ZERO camera actors.
+   - **Link 6 (Atomic Teardown)**: Release collision lease, remove paired GEs, restore locomotion, and clean camera on normal completion, 3rd-party interrupt, ring-out, death, or disconnect.
+2. **Equipment Pose Layering Policy**: Weapon/equipment/held-item locomotion and contextual poses MUST replicate `LinkedAnimLayerClass` to all proxies (`SimulatedProxy` included) rather than branching in the base locomotion `AnimBP` (graph & `IAnimLayerInterface` implementation rules live in [07-animation-rigging.md](07-animation-rigging.md) §3.3).
+
+---
+
+## 7. RPG Progression, Inventory, Equipment, Interaction & AI Contracts (`[RPG]` + `[ACT]`)
+
+1. **Composition via `ItemFragment` (`MapleInventory`)**:
+   - Equipment, consumables, quest items, and accessories MUST compose reusable `UItemFragment`s (`Equipment`, `UserInterface`, `RequirementQuery`, `ActiveAbilities`, `VisualAttachments`, `PooledProjectiles`).
+   - `InventoryManagerComponent` (`OwnerOnly` on `PlayerState`) owns persistence; `EquipmentManagerComponent` (on Pawn) binds replicated active visuals/abilities and supports multi-slot attachments without `StaticClass()` cross-slot GE purges.
+2. **Form / Loadout Synthesis**: Class/Profession, Equipment, Body/Cosmetic overrides, and Transformation/Henshin forms MUST submit declarative descriptors to a single Pawn-side Form Coordinator (`Transformation > Equipment > BodyOverride > BaseClass`).
+3. **Interaction & Factions**:
+   - `[RPG]` Complex world interactions (chests, NPCs, shrines, levers, dialogue) SHOULD adopt `MapleInteraction` (`SmartObjects` + `GameplayBehaviors`); `[ACT]` instant pickups MAY use a lightweight `IInteractableInterface` with explicit `InteractionTypeTag` (`Pickup / Mechanism / ContextualMount`).
+   - `[RPG]` Multi-faction diplomacy/reputation SHOULD adopt `MapleFactions`; `[ACT]` arena team rules MAY use a lightweight `TeamSubsystem` + `PlayerState::TeamId`.
+4. **AI & StateTree**:
+   - AI Pawns own a local `Minimal`-mode ASC and share the **exact same** input/ability/combat entry points as players (zero parallel "AI-only cheat damage" paths).
+   - All AI StateTree / BehaviorTree movement & attack tasks MUST respect `LockTravel`, `LockFacing`, `Stunned`, `Dead`, and `Movement.ExternallyDriven` tags.
+
+---
+
+## 8. Dedicated Server Determinism Gate
+
+- Authoritative combat logic, melee scans, projectile arcs, hit confirms, and montage scheduled events MUST execute identically under headless `-nullrhi` Dedicated Server (`30Hz` or `60Hz`) with **zero** dependency on material loads, audio banks ([08-audio-metasounds.md](08-audio-metasounds.md) §5), or client HUD/Camera state (combat mesh DS pose-refresh settings follow [07-animation-rigging.md](07-animation-rigging.md) §5.3).
