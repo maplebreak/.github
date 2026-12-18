@@ -26,6 +26,19 @@ All C++ modules and internal domain folders MUST conform to a strict unidirectio
 3. **Upstream-First Plugin Policy**: Defects or shared features in `Maple*` plugins MUST be fixed in the upstream plugin repository (`maplebreak/Maple*`), backed by `DeveloperTool` `*Tests` specs and downstream 30Hz/60Hz DS regression, before syncing downstream. Plugin source MUST NOT contain downstream project identifiers or non-English comments.
 4. **Explicit C++ & Guard Comments**: Business C++ MUST use explicit types (`auto` prohibited) and MUST NOT branch on `GIsAutomationTesting`. Non-trivial `if` guards (authority, nullability, race conditions, priority, security) MUST carry an inline rationale comment explaining what invariant/bug/exploit is guarded.
 
+### 1.2 Single-Sink Pure Function Library Governance (`[ALL]`)
+To prevent cross-module formula drift, magic-number proliferation, and parallel re-implementations across C++, Blueprints, Editor builders, automated tests, and offline Python/Java content pipelines:
+1. **Layer-Scoped Stateless Libraries**: Projects MUST consolidate recurring pure calculations into dedicated, layer-scoped stateless `UBlueprintFunctionLibrary` classes aligned with the `L0–L6` DAG (NEVER a single monolithic god library):
+   - **`L0` Metric / Scale / Clock Library**: Engine ↔ reference unit, coordinate-axis, clock-scale, gravity, and wall-clock ↔ `TimeDilation` conversions (mirrored 1:1 with a shared JSON calibration config and offline Python/Java helper modules, verified by bidirectional `< 1e-4` unit tests).
+   - **`L0` Combat Math & Spatial Library**: Damage/stat formulas, feet/model-origin transforms, swept hurtbox/hit-volume math, pawn-blocking occlusion traces, trajectory/drag/bounce physics, and interaction spatial eligibility.
+   - **`L0/L4-Pure` Net & Persistence Utility Library**: Account platform allowlists, canonical save-slot key sanitization/hashing, salted password hashing, chat text sanitization (including `\r\n` stripping), rate-limit token buckets, FIFO idempotency rings, and canonical DTO JSON serialization.
+   - **`L1/L4-Pure` Match & Progression Rules Library**: Live scoring, `int64` post-match settlement & currency math, rank/grade/streak/achievement evaluation, and room capacity/team balance rules.
+   - **`L3` Character Mesh / Form Utility Library**: Cross-system `BVS_ExplicitlyHidden` bone visibility union, dynamic socket resolution, capsule resize + teleport grounding, and shared base cosmetic MID helpers.
+   - **`L5` Client Visual Math Library**: Client-only sRGB↔Linear & HDR calibration, VFX opacity/SubUV/blob-shadow curves, UI easing, stacked vital bars, timers, and locale-safe text wrapping (`L0–L4` MUST NOT include `L5`).
+   - **`L6` Editor & Test Support Libraries**: Strict Fail-Fast asset creation/saving/CDO compile helpers (no `SAVE_NoError`), and shared real-input test drivers / PIE fixtures / truth loaders.
+2. **Normative Flow-to-Sink Binding in Project Specs**: Every project's `docs/architecture/01-core-architecture.md` (and relevant domain specs) MUST maintain an explicit **`Workflow -> Function Library -> Mandatory Sole Function(s)`** contract table stating that each listed flow MUST call that library's function as its sole sink (**唯一收口**).
+3. **CI Anti-Drift Enforcement**: Projects MUST enforce static-gate checks across C++, Editor, Tests, and offline pipeline scripts rejecting raw duplicated conversion constants, cross-layer `#include` DAG inversions, and proliferation of issue-numbered one-off patch scripts.
+
 ---
 
 ## 2. Host Layering & Component Ownership (Lyra-Aligned)
