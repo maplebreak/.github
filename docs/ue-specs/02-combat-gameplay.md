@@ -7,6 +7,7 @@
   - Level geometry, World Partition, PCG, and stage hazards are governed by [05-level-stage-pcg.md](05-level-stage-pcg.md) (combat MUST NEVER hardcode map names or stage actor classes).
   - Animation asset structure (Skeletons, ACL compression, `Fast Path` AnimGraph, `Linked Anim Layers` authoring, Montage slot/blend/track layout, `ContextualAnim` alignment, Control Rig/URO/DS mesh ticking) is governed by [07-animation-rigging.md](07-animation-rigging.md).
   - Audio mastering, MetaSounds graphs, concurrency, and mixing are governed by [08-audio-metasounds.md](08-audio-metasounds.md).
+  - **Single-Sink Calculation Mandate (`[ALL]`)**: Per [01-core-architecture.md](01-core-architecture.md) §1.2, all unit/clock/gravity/coordinate conversions MUST route through the project's `L0` Metric Function Library, and all damage/stat formulas, feet/origin offsets, hurtbox sweeps, pawn-blocking occlusion traces, trajectory/drag/bounce physics, and interaction spatial eligibility MUST route through the project's `L0` Combat Math Function Library — zero scattered magic literals or duplicate helpers across GAs, GEs, CMC, Notifies, or projectiles.
 
 ---
 
@@ -44,7 +45,7 @@ flowchart LR
 
 1. **Stateless `UMapleInputHandler`**: Converts raw keys/chords + read-only directional context into intent `GameplayEvent`s. MUST NOT hold per-manager mutable `TMap` caches or embed cooldown/mana/combat state machines.
 2. **Single Unified Input Buffer (`[ACT]` critical)**:
-   - One authoritative buffer component owns pre-input queuing, chord upgrades, and combo `LastCommand` staging.
+   - One authoritative buffer component owns pre-input queuing, chord upgrades, and combo `LastCommand` staging; individual `UGameplayAbility` classes MUST NOT build private secondary input queues by scanning `UAnimMontage::Notifies`.
    - Deferred `NextTick` dispatches MUST preserve full `FInputActionValue` magnitude and press/release edges (never drop a button release occurring between tag removal and deferred flush).
    - Hit-reaction / stun abilities MUST clear the victim's local input buffer on hit confirmation so buffered pre-hit inputs do not fire after recovery.
 3. **Server Magnitude Sanitization**: Client-supplied `GameplayEventData::EventMagnitude` MUST be clamped or ignored on the server when driving durations, speeds, or costs.
@@ -61,8 +62,8 @@ flowchart LR
 |---|---|---|
 | **`AnimNotify` / `AnimNotifyState`** | Pure timeline signal emitter (`bEnableExternalScheduling = true` for authoritative gameplay windows) | Calling `FindComponentByClass` to mutate `Inventory`, `HeldItem`, `Form`, `BodyParts`, or `AttributeSet` |
 | **Core `AbilitySystemComponent`** | Generic GAS replication, montage sync, generic primitives (`ResourceCost`, `TagWindow`, bitmask handles) | Acting as an 8-way `if/else` domain router for `AnimNotify` gameplay events (`L2 -> L3` inversion) |
-| **Active Owning `UGameplayAbility`** | Sole lifecycle arbitrator of its active montage; receives scheduled notify / `WaitGameplayEvent`, verifies authority & non-cancelled state, issues narrow commands to the Authority Domain Component | Mutating visual-only presentation directly on Dedicated Server |
-| **Authority Domain Component** | Executes validated domain mutation (`DropItem`, `DetonateFuse`, `ConsumeItem`, `ShiftForm`) and replicates authoritative state | Polling montage playback positions in `Tick` |
+| **Active Owning `UGameplayAbility`** | Sole lifecycle arbitrator of its active montage; receives scheduled notify / `WaitGameplayEvent`, verifies authority & non-cancelled state, issues narrow commands to the Authority Domain Component | Mutating visual-only presentation directly on Dedicated Server or `#include`-ing `L5` VFX/Cosmetic actors (e.g., burst VFX pools) from `L2` combat abilities |
+| **Authority Domain Component** | Executes validated domain mutation (`DropItem`, `DetonateFuse`, `ConsumeItem`, `ShiftForm`) and replicates authoritative state | Polling montage playback positions in `Tick` or bypassing the Active Owning `GA` to subscribe directly to raw `AnimNotify` gameplay events |
 
 - Montage notify track layout, `BranchingPoint` vs `Queued` tick-type budgets, `>= 5ms` spacing, and terminal finisher track hygiene are specified in [07-animation-rigging.md](07-animation-rigging.md) §4.3.
 

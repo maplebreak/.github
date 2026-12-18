@@ -29,8 +29,11 @@ flowchart LR
 2. **ViewModel (`UMVVMViewModelBase`)**:
    - Sole adapter between `L3/L4` domain objects and `L5` Views.
    - Subscribes to `ASC` attribute/tag delegates, `CombatEventBus`, `World->GameStateSetEvent`, and `Pawn InitState` (`GameplayReady`/`TornDown`), translating them into clean `FieldNotify` properties (`UE_MVVM_SET_PROPERTY_VALUE`).
+   - MUST NOT directly mutate gameplay equipment/state on authority fallback (route through Controller/Subsystem RPCs) or block the game thread with synchronous asset/mesh compilation (`FinishCompilation`).
    - MUST unbind all delegates via `.RemoveAll(this)` on `Deinitialize` / `Unbind` and hold non-owning world references via `TWeakObjectPtr` (or `TStrongObjectPtr` only when explicitly owning a child VM with deterministic release).
-3. **Dedicated Server Zero-Load Isolation**:
+3. **Single-Sink Visual Math, Match Rules & Sanitization (`[ALL]`)**:
+   - Per [01-core-architecture.md](01-core-architecture.md) §1.2, all client color-space conversions (`sRGB↔Linear`/HDR), UI easing, stacked vital-bar math, timer formatting, CJK-safe wrapping, and stat-bar display calculations MUST route through the project's `L5` Visual Math Function Library; all scoring/currency/grade/rank formulas MUST route through the `L1/L4` Match Rules Function Library (exposed via ViewModel `FieldNotify`, NEVER re-implemented in Widgets); all chat/text input sanitization (including `\r\n` stripping) MUST route through the `L0/L4` Net & Persistence Function Library.
+4. **Dedicated Server Zero-Load Isolation**:
    - UI widgets, ViewModels, `DA_UITheme`, UI textures, fonts, and 3D preview studios MUST NEVER instantiate, tick, or be transitively referenced by `L0–L4` gameplay classes on `NM_DedicatedServer`.
 
 ---
