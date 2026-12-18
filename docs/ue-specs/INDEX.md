@@ -1,6 +1,6 @@
 # UE 5.7 RPG & ACT Engineering Architecture Standards (`UE-SPECS`)
 
-- **Suite ID**: `UE-SPECS` (v2.1 — 8-Domain Modular Architecture)
+- **Suite ID**: `UE-SPECS` (v2.2 — 8-Domain Modular Architecture + Single-Sink Function Library & Pipeline Purity Governance)
 - **Home Repository**: `maplebreak/.github/docs/ue-specs/`
 - **Target Engine & Baseline**: Unreal Engine 5.7+ C++ Multiplayer, Lyra architectural patterns, GAS (`GameplayAbilities`), CommonUI + MVVM, PCG, Animation (`ACL` / `Linked Anim Layers` / `Control Rig`), Audio (`MetaSounds` / `AudioModulation` / `Quartz`), and the `Maple` plugin family (`MapleGAS`, `MapleInput`, `MapleCombat`, `MapleInventory`, `MapleInteraction`, `MapleFactions`).
 - **Genre Scope**: **Action (`ACT`)** (arena fighters, character action, third-person melee/ranged brawlers) and **Role-Playing Games (`RPG` / Action-RPG)** (stat/equipment progression, classes/jobs/forms, inventory, quests/interactions, factions, instanced dungeons & open/partitioned worlds).
@@ -15,7 +15,7 @@ Each engineering vertical owns an independent specification with **orthogonal le
 
 | Spec ID | File | Orthogonal Engineering Lens | Primary Genre Focus |
 |---|---|---|---|
-| **`UE-CORE`** | [01-core-architecture.md](01-core-architecture.md) | 7-layer dependency DAG, host ownership (PS/Pawn/PC/GS/Subsystems), Lyra 4-stage Pawn `InitState`, 5-channel comms, network security, persistence, verification & Shipping isolation | Shared (`ACT` + `RPG`) |
+| **`UE-CORE`** | [01-core-architecture.md](01-core-architecture.md) | 7-layer dependency DAG, **Single-Sink Pure Function Library Governance (§1.2)**, host ownership (PS/Pawn/PC/GS/Subsystems), Lyra 4-stage Pawn `InitState`, 5-channel comms, network security, persistence, verification & Shipping isolation | Shared (`ACT` + `RPG`) |
 | **`UE-COMBAT`** | [02-combat-gameplay.md](02-combat-gameplay.md) | **Gameplay Simulation & Authority Lens**: GAS/GE/4-tier Tags, Input → Buffer → atomic GAs, `AN -> GA -> Domain` state arbitration, CMC/`FSavedMove`/displacement authority, Hitbox/Damage/EventBus, paired interaction state/collision contract, RPG stats/equipment/AI | `ACT` frame-precision + `RPG` progression/gear |
 | **`UE-UI`** | [03-ui-architecture.md](03-ui-architecture.md) | **Client UI Presentation Lens**: CommonUI 4-layer stack + MVVM (`FieldNotify`), Keyboard/Gamepad focus parity, pure View/VM/Model boundary, screen teardown, Theme decoupling, 3D preview & 0Hz portraits, Slate/Atlas budgets, Localization, DS zero-load | `ACT` low-latency HUD + `RPG` menu-dense UI |
 | **`UE-RENDER`** | [04-shader-material-texture.md](04-shader-material-texture.md) | **Rendering & Surface Pipeline Lens**: Rendering/PSO/AA baseline, `M_ -> MF_ -> MI_ -> MPC_` pyramid, permutation & `CPD`/`MID` discipline, Stylized NPR/PBR/VFX shaders, HLSL rules, Texture naming/packing/compression/streaming/budgets, real-RHI audit | `ACT` 60fps readability + `RPG` large-world streaming |
@@ -32,7 +32,7 @@ Before editing code, assets, shaders, levels, or filing Issues/PRs, autonomous a
 
 | Task Category | Mandatory Org Specs | Paired Project Specs (e.g. `docs/architecture/`) |
 |---|---|---|
-| Architecture refactor, module/Build.cs, Pawn lifecycle, Net/RPC security, Save/Profile, Automation tests | `01-core-architecture.md` | `01-core-architecture.md` |
+| Architecture refactor, Single-Sink Function Libraries (§1.2), module/Build.cs, Pawn lifecycle, Net/RPC security, Save/Profile, Automation tests | `01-core-architecture.md` | `01-core-architecture.md` |
 | Abilities (`GA`), `GE`, `GameplayTag`, `AnimNotify`, Input/Combo, `CMC`/`FSavedMove`, Melee/Projectile/Damage, Equipment/Inventory, Contextual Interaction, AI StateTree | `01-core-architecture.md`, `02-combat-gameplay.md` | `01-core-architecture.md`, `02-combat-gameplay.md` |
 | Widgets (`UMG`/`CommonUI`), `ViewModel` (`MVVM`), HUD, Menus, Dialogs, Input Focus, Theme, 3D Character Preview / Portraits, Localization | `01-core-architecture.md`, `03-ui-architecture.md` | `01-core-architecture.md`, `03-ui-architecture.md` |
 | Master Materials, Material Functions/Instances, MPC, HLSL Custom Nodes, Status Overlays, VFX Shaders, Textures, Compression/Mip/Streaming, Render/PSO Settings | `04-shader-material-texture.md` | `04-shader-material-texture.md` |
