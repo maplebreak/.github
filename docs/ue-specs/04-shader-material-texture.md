@@ -64,6 +64,9 @@ flowchart TD
    - **Base Pass Pixel Instructions**: Opaque Environment `<= 140`, Character `<= 180` (Stylized/NPR `<= 120`), Masked Foliage/Hair `<= 160`, Unlit VFX `<= 80`.
    - **Texture Samplers**: `<= 8` per Master Material (`Shared: Wrap` / `Shared: Clamp` sampler source mandatory to stay within D3D12/Vulkan sampler caps).
    - **Translucent / Additive Overdraw (`[ACT]` critical)**: Keep combat hit/aura VFX quad bounds tight around opaque alpha regions (use Mesh Cutout / tight particle meshes instead of full-screen 90%-transparent quads); cap stacked full-screen translucent layers `<= 3` and clamp multi-layer additive `hdr_gain <= 1.35`, `peak_opacity <= 1.10` to prevent ACES white-blowout and bloom clipping.
+5. **Procedural Material vs. Baked Texture Boundary (AI/LLM Authoring Contract)**:
+   - Restrict procedural UI/effect materials authored by automated tools or LLMs to deterministic, low-node primitives: (a) simple UV pan/flipbook/sheen sweeps, (b) radial/linear masks & progress clips, (c) tint/desaturation/hit-flash overlays, (d) stylized cel-ramp & depth/normal outlines, and (e) lightweight screen-space noise/grain.
+   - **Out-of-Scope (Reject & Downgrade)**: Complex sculptural UI hardware shells, 3-state beveled buttons, tactile keycaps, speech bubbles, and character debuff portraits MUST NEVER be procedurally synthesized in Material Graphs or Python pixel-drawing scripts — downgrade to **baked art textures + UMG/C++ lightweight tweens** (for UI controls) or **real-time 3D skeletal/material preview viewports** (for character combat states).
 
 ---
 
@@ -101,15 +104,20 @@ Format: `T_<Domain>_<AssetName>_<Suffix>` (PascalCase, ASCII only, zero spaces):
 4. **Virtual Texturing (`SVT` / `RVT`) & Streaming Pool**:
    - `[RPG]` Large-world terrain blending (`RVT`) and 4K tiled hero/environment sheets (`SVT`) SHOULD enable Virtual Texturing explicitly per asset; never toggle `VirtualTextureStreaming` globally without auditing UI/VFX/Normal compatibility.
    - Monitor `stat streaming` in automated visual/perf runs: `Required Pool` MUST remain within target `r.Streaming.PoolSize` (zero sustained `TEXTURE STREAMING POOL OVER ...` budget warnings).
+5. **UI Sprite Sourcing & Zero-Script-Drawing Invariant (Rule 0)**:
+   - 100% of production UI art textures (buttons, panels, headers, keycaps, badges, rank icons, speaker vents, progress bars) MUST originate from real artist or curated generative orthographic sprite sheets archived under versioned raw-art directories.
+   - Content pipeline scripts MUST ONLY perform **lossless cropping, chroma/backdrop keying, alpha defringing, 1× logical resampling (`LANCZOS`), and UE5 import** — procedurally painting UI art with `PIL.ImageDraw` / vector-canvas scripts is **prohibited** and MUST be blocked by an AST-level static pre-commit/CI gate.
+   - Stretchable 9-slice UI textures MUST respect UE5 `ElementBatcher` 1× logical dimensions (see [03-ui-architecture.md](03-ui-architecture.md) §4.5) and hard-lock `LODGroup = TEXTUREGROUP_UI`, `CompressionSettings = TC_EditorIcon` (or `TC_UserInterface2D`), `MipGenSettings = TMGS_NoMipmaps`, `NeverStream = true`, `SRGB = true`.
 
 ---
 
 ## 5. Automated Shader & Texture Verification Gates
 
 1. **Real-RHI Visual Audit Mandatory**: Any material, shader, or texture created or modified under headless `-NullRHI` automation MUST be compiled and visually verified under real D3D12/Vulkan (`-RenderOffScreen` or Editor PIE) to catch black/default-grid fallback shaders, uninspected Alpha/SubUV quadrant layouts, and sRGB/Linear mismatches.
-2. **Pre-Submit Asset Validator Rules (`UEditorValidatorBase`)**:
+2. **Pre-Submit Asset Validator & Static Pipeline Gates (`UEditorValidatorBase` + CI)**:
    - Reject non-Power-of-Two 3D textures;
    - Reject `_N` without `TC_Normalmap` / `sRGB=False`;
    - Reject `_ORM` / `_M` with `sRGB=True`;
    - Reject SkeletalMesh materials missing `bUsedWithSkeletalMesh=true`;
-   - Reject new `M_*` Master Materials created outside approved shared `Materials/Master/` directories without architecture review.
+   - Reject new `M_*` Master Materials created outside approved shared `Materials/Master/` directories without architecture review;
+   - Reject any non-legacy content pipeline script importing/invoking `PIL.ImageDraw` to synthesize UI art (`SR-14` AST gate) and reject out-of-spec 1× UI 9-slice texture dimensions (e.g., oversized pill progress bar textures causing pinched tips or undersized shells causing corner collapse).

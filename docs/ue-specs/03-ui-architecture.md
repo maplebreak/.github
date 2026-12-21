@@ -80,6 +80,17 @@ All RPG & ACT front-end shells and in-game overlays MUST organize screens into *
    - Runtime C++ MUST NOT hardcode `/Game/...` texture/font asset paths or raw uncalibrated linear RGB literals.
 3. **Async Soft-Loaded Icons (`[RPG]` inventory/catalog critical)**:
    - Grid/list item tiles (`UListView` / `UTileView` with widget virtualization) MUST load `TSoftObjectPtr<UTexture2D>` icons asynchronously via `FStreamableManager` with a lightweight placeholder brush and generation-counter guard against recycled-entry race conditions.
+4. **AI-First C++ Layout Shells & Two-Stage Visual Sign-Off (`[ALL]`)**:
+   - In AI-maintained or C++-first UI codebases, extract shared structural shells (`ModalWindowLayout`, `TopNavSplitLayout`, `SectionCardLayout`, `SegmentedBar`, `KeycapBadge`) into `UI/Layouts/` rather than duplicating scrims, riveted shells, flush-top headers, or segmented toggles inside screen widgets. All structural margins, alignments, and ratios stay 100% text-diffable (zero binary WBP layout drift) while theme colors, textures, fonts, and button styles remain data-driven in `DA_UITheme` / `UCommonButtonStyle`.
+   - **Dual-Tier Control Taxonomy**: Strictly separate (a) **3D tactile primary CTAs** (confirm, submit, close, top nav), (b) **single-layer flat segmented switches** (mutually exclusive selectors), and (c) **hairline flat cards/rows** (list entries, stat cells, loadout slots) — never wrap every list row or selector in heavy 3D buttons or double-bordered frames.
+   - **Two-Stage Sign-Off**: Always approve **Stage 1 (Atomic Component Gallery / Reference-vs-Slice Proof)** before **Stage 2 (Full-Screen Assembly)** so shared control proportions, corner radii, text centering, and hover/pressed states converge once across all screens.
+   - **Dual-Column & Sibling Baseline Alignment**: Side-by-side primary cards (e.g., Profile vs Wardrobe, Standings vs Personal Result) MUST align both outer bounds and inner bottom baselines within `<= 4–6px`; sibling slots in grids (occupied, empty, closed) MUST share identical outer chrome and row height.
+5. **UE5 Slate 9-Slice Physics & Offline Simulation Contract (`ElementBatcher` Invariant)**:
+   - UE 5.x `FSlateElementBatcher::AddBoxElements` computes 9-slice corner pixel dimensions directly from **raw `UTexture2D` pixel dimensions × `FMargin`** (`LeftMarginX = TextureWidth * Margin.Left`, `TopMarginY = TextureHeight * Margin.Top`), **ignoring `FSlateBrush::ImageSize`**.
+   - **Stretchable `Box` (9-Slice) Textures**: Export at **1× Slate logical pixel scale** calibrated so corner pixels neither collapse into sharp 90° rectangles (e.g., modal shells `>= 200×200`, rounded buttons `>= 128×64` at 1080p design space) nor clamp vertically (`TextureHeight * (Margin.Top + Margin.Bottom) <= MinRenderedHeight`).
+   - **Pill Progress Bars**: Export track and fill textures at `TextureHeight <= MinRenderedHeight` (e.g., `72×18` with `FMargin(0.125, 0.28)` for `18–26px` bars) and set `EProgressBarFillStyle::Scale`; oversized textures (e.g., `280×72` with `0.44` vertical margin) clamp vertically while keeping wide horizontal caps, pinching bar ends into sharp needle/almond tips.
+   - **Fixed-Aspect Sprites (`Image`)**: Single-char keycaps, rank/medal emblems, icons, radial wheels, and decorative grilles (e.g., speaker vents) MUST draw with `ESlateBrushDrawType::Image` at native aspect ratio — NEVER stretch via `Box` 9-slice or rotate non-square sprites via `SetRenderTransformAngle` (supply dedicated upright/compact variants instead).
+   - **Pre-Import Offline 9-Slice Simulation**: Whenever modifying 9-slice textures or `FMargin` values, run an offline script implementing the exact `ElementBatcher` formula across all target rendered sizes and inspect the simulated output before D3D12 import.
 
 ---
 
@@ -96,3 +107,25 @@ All RPG & ACT front-end shells and in-game overlays MUST organize screens into *
 4. **WidgetTree Asset Rebuilding & UI Verification**:
    - Editor scripts rebuilding `UWidgetBlueprint` `WidgetTree`s MUST remove/rename old child widgets into `GetTransientPackage()` prior to reconstruction to prevent class-mismatch crashes.
    - Automated UI tests MUST assert real rendered **`BindWidget` child widget text/visibility/state** (not merely C++ ViewModel cached getters) and validate real D3D12 layout snapshots on layout changes.
+
+---
+
+## 6. Automated Multi-Dimension Visual Parity Hard Gate & Dynamic Semantics Check
+
+Relying on soft prompts or palette-only checks allows structural regressions ("grey-painted legacy tables", floating double-framed headers, bottom deadspace, pinched progress bars) to pass green. Projects implementing design-mockup-to-engine UI parity MUST enforce a declarative blueprint gate (`*.blueprint.json` + runtime `.layout.json` + D3D12 capture) with built-in adversarial self-test probes:
+
+| Dimension | Hard Invariants Enforced |
+|---|---|
+| **D0 · Pure Viewport** | Exact target resolution, zero Editor chrome leakage, root coverage `>= 98%`. |
+| **D1 · Region Geometry** | Normalized bounding boxes, min/max width & height ratios, zero unintended overlaps, parent containment. |
+| **D2 · Grid & Typography** | Exact rendered `cols × rows` cluster count, tile aspect/height bounds, alignment, and minimum font size (`>= 12pt`). |
+| **D3 · Palette Area Budget** | Locked palette pixel-area bounds plus forbidden off-palette / cold-blue / neon-green caps. |
+| **D4 · Craft Binding** | Required real texture bindings (`forbid_solid_fallback`), forbidden ad-hoc `RoundedBox` draw types. |
+| **D5 · Structural Inventory** | Declarative `must_exist` and `must_not_exist` widget/text lists blocking legacy element leaks. |
+| **D6 · Spacing & Alignment** | Left-align columns, inset paddings, max deadspace vertical gaps, popover anchor offsets. |
+| **D7 · 3D Viewport & Scale** | Live 3D preview/portrait widgets verified against 2D static fallback; minimum interactive element hit sizes. |
+| **D8 · Physics & Mockup Parity** | Rivet corner clearance (`D8A`), strict child-in-parent containment (`D8B`), button height/font fit (`D8C`), color probes (`D8D`), masked tile diff vs mockup (`D8E`), `0px` flush-top modal headers (`D8F`), uniform sibling slot heights (`D8G`), dual-column bottom-baseline alignment (`D8I`), and `ElementBatcher` 9-slice texture-to-render ratio & sprite aspect lock (`D8J`). |
+
+### 6.1 Dual-Track Verification (Static Visual + Dynamic Gameplay State)
+- Single-frame visual captures cannot prove dynamic state transitions (e.g., multi-tier HP bar color separation from `100→51 HP`, elemental status portrait tint surviving `ApplyEliminated(false)`, or root visibility `SelfHitTestInvisible` preserving modal click hit-testing).
+- Every UI visual refactor MUST pass BOTH the Visual Parity Hard Gate AND dynamic automated state-machine tests; cross-PR merges touching shared HUD/Vitals widgets MUST undergo semantic review even when Git reports zero textual conflict.
