@@ -31,6 +31,19 @@
    - Resource costs deducted from `Health` MUST either clamp above survival floor or explicitly route through the authoritative death pipeline on reaching `0`.
    - Composite grant leases (`FAbilityAndEffectLease`) MUST apply passive Effects/Tags **before** calling `GiveAbility` so `OnGiveAbility` sees consistent state.
 
+### 1.3 UE 5.7 `Mixed`-Mode GAS Replication & Dynamic Montage Invariants (`[ALL]`)
+When hosting a persistent `Mixed`-mode ASC on `APlayerState` (Lyra standard) and replicating transient Pawn abilities (e.g., in-match emotes, social poses, dynamic sequence playback) to `AutonomousProxy` and `SimulatedProxy` over 30Hz/60Hz Dedicated Servers:
+1. **`ActivationOwnedTags` Are Invisible on `SimulatedProxy`**: In UE 5.7 (`GameplayAbility.cpp`), `UGameplayAbility::ActivationOwnedTags` replicates with `EGameplayTagReplicationState::CountToOwner` (or `None`), **never** `TagAndCountToAll`. Remote `SimulatedProxy` presentation MUST observe replicated Montages, GEs, or GameplayCues rather than querying `ActivationOwnedTags`.
+2. **`Mixed`-Mode `GameplayCue` Strips `RawMagnitude`**: Under `EGameplayEffectReplicationMode::Mixed`, `FMinimalGameplayCueReplicationProxy::NetSerialize` serializes ONLY `GameplayCueTag` and `Location` to `SimulatedProxy` — `Parameters.RawMagnitude` is **not replicated**. Never pass discrete indices (e.g., emote/pose IDs) to `SimulatedProxy` via `RawMagnitude` on a `Mixed` ASC.
+3. **UE 5.7 Native Dynamic Montage Replication (`PlaySlotAnimationAsDynamicMontage*`)**:
+   - Looping sequence-based abilities MUST call `ASC->PlaySlotAnimationAsDynamicMontage_WithFractionalLoops(..., PlayCount)` (which natively serializes `PlayCount` in `FGameplayAbilityRepAnimMontage::NetSerialize` and dispatches `PlaySlotAnimationAsDynamicMontage_WithFractionalLoopsSimulated` on `SimulatedProxy`).
+   - Non-looping **hold-last-frame** dynamic montages MUST signal hold-pose semantics via `BlendOutTime <= 0.0f` (which IS serialized by `FGameplayAbilityRepAnimMontage::NetSerialize`) and override `ASC::PlaySlotAnimationAsDynamicMontageSimulated` to set `bEnableAutoBlendOut = false` on **both** the created `UAnimMontage` AND its active `FAnimMontageInstance` (engine default creates a fresh montage with `bEnableAutoBlendOut = true` on `SimulatedProxy`).
+   - Broadcast a narrow ASC delegate (e.g., `OnSimulatedDynamicMontagePlayed(AnimAsset, DynamicMontage)`) from the `*Simulated` overrides so client presentation components (e.g., facial expressions) can resolve sequence metadata via zero-load soft-path lookup and attach `Montage_SetEndDelegate` without polling timers or `PlayerState` bridges.
+   - `ServerInitiated` event-triggered abilities (`HandleGameplayEvent`) replicate `TriggerEventData` to `AutonomousProxy` via `ClientActivateAbilitySucceedWithEventData`, and setting `bRetriggerInstancedAbility = true` chains `EndAbility` → `ActivateAbility` cleanly on same-frame switches (e.g., `F1 → F8`).
+   - On 30Hz/60Hz DS, immediately invoke `FlushAuthoritativeMontageReplication()` (`Owner->ForceNetUpdate()` + `Avatar->ForceNetUpdate()`) after both authoritative dynamic montage start (`PlaySlotAnimationAsDynamicMontage*`) and cancellation (`StopMontageIfCurrent`) so `SimulatedProxy` starts and cancels without waiting for slow `PlayerState` net ticks.
+4. **Universal Core Ability Granting (Zero Per-Class `.uasset` Duplication)**:
+   - Cross-class intrinsic Pawn abilities (such as in-match emotes) SHOULD be granted idempotently on authority via a single `ASC::EnsureCoreAbilitiesGranted()` hook — tracked in `PersistentAvatarHandles.DefaultAbilityHandles` on persistent PlayerState ASCs and re-invoked after AI hot-swap `ClearAllAbilities()` — avoiding redundant manual edits across every class DataAsset.
+
 ---
 
 ## 2. Input → Buffer → Security Gateway → Atomic Ability Pipeline

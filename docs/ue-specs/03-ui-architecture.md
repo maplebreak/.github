@@ -25,6 +25,7 @@ flowchart LR
 1. **Pure View (`UUserWidget` / `UCommonActivatableWidget`)**:
    - Owns layout, visual state transitions, animations, and binding to ViewModel `FieldNotify` properties.
    - MUST NOT directly mutate `AttributeSet`, `Inventory`, `Profile`, `GameState`, or call `LoadSynchronous()` on heavy gameplay/character assets inside `NativeTick` or `NativePaint`.
+   - **CI MVVM Boundary & Monolith Ratchet**: Per [01-core-architecture.md](01-core-architecture.md) §2.4, new UI Widget `.cpp` files MUST pass static CI verification with `0` direct `UAbilitySystemGlobals` / `GetAbilitySystemComponent` / `GetNumericAttribute` / `HasMatchingGameplayTag` / `GetGameState<` / `LoadSynchronous` calls and stay `<= 800` lines.
    - MUST NOT poll gameplay state in `NativeTick` (Zero-Tick UI invariant: `Tick` is allowed ONLY for smooth client-only visual interpolation such as damage-bar trailing, combo decay, or active transition curtains, and MUST disable/suspend when idle or `Collapsed`).
 2. **ViewModel (`UMVVMViewModelBase`)**:
    - Sole adapter between `L3/L4` domain objects and `L5` Views.
@@ -67,6 +68,7 @@ All RPG & ACT front-end shells and in-game overlays MUST organize screens into *
 3. **3D Character Preview & Dynamic Portraits (`USceneCaptureComponent2D`)**:
    - Real-time 3D preview stages (Lobby/Room/Loadout/Equipment inspection) MUST share one pooled preview subsystem, pause capture whenever obscured/collapsed, and enforce strict `RenderTarget` caps (e.g., `<= 512×512` for small slots, `<= 1024×1024` for hero full-body stage; `bCaptureEveryFrame = false` for static slots).
    - **0Hz On-Demand Portraits**: In-combat HUD character portraits MUST use **0Hz on-demand capture** triggered strictly on form/equipment/emote changes — NEVER `bCaptureEveryFrame = true` per player during combat.
+   - **Lobby/Room 3D Preview Emote Isolation & Adaptive Capture Boost**: Waiting-room 3D preview emotes MUST replicate via a single atomic `(Index, Sequence)` struct on a dedicated lightweight delegate (`OnRoomEmoteTriggered`, NEVER broadcasting global room-state rebuilds that clear chat/rule widget trees), paired with async `FStreamableManager` emote preload and adaptive phase-accumulated `SceneCapture` frequency boosting (e.g., `60Hz` for `<= 2` active emoting slots, capped at `30Hz` when `>= 3` slots emote concurrently, reverting to `15Hz` idle).
 
 ---
 

@@ -49,7 +49,7 @@ To prevent cross-module formula drift, magic-number proliferation, and parallel 
 | **`UGameInstance` / `UGameInstanceSubsystem`** | Cross-level online services, account/profile authority, save repositories, client session state | MUST NOT retain live world/actor references across `ServerTravel` without world-teardown guards |
 | **`AGameModeBase` (Authority Only)** | Thin match/world orchestrator (`PreLogin`, `PostLogin`, `Logout`, `SeamlessTravel`), delegating state machines to focused `UWorldSubsystem`s | MUST NOT become a god class; MUST NOT hardcode map names or concrete game-mode branches |
 | **`AGameStateBase`** | Replicated match/world phase, room/roster/encounter state, single global `ActorPoolComponent`, authoritative match telemetry | MUST NOT embed local player input, camera, or UI logic |
-| **`APlayerState`** | Persistent cross-respawn state: `Mixed`-mode `ASC`, `OwnerOnly` `InventoryManagerComponent`, class/loadout/progression identity, team/faction ID, match stats | MUST NOT own physics collision, skeletal meshes, VFX, or mutate Pawn visuals directly |
+| **`APlayerState`** | Cross-respawn generic anchor (`<= 4` top-level `Replicated*` props): `Mixed`-mode `ASC`, `OwnerOnly` `InventoryManagerComponent`, class/loadout/progression identity, `TeamId`, authoritative session account key; all play-mode state MUST live in attached replicated mode components + `FGameplayTagStackContainer` (§2.4) | MUST NOT accumulate play-mode `Replicated*` fields on `APlayerState` directly; MUST NOT own physics collision, skeletal meshes, VFX, or execute/receive writebacks from transient Pawn actions (e.g., in-match emotes) |
 | **`APlayerController`** | Input routing (`InputManagerComponent`), camera management, local HUD/UI shell lifecycle, `OwnerOnly` Server RPC security gateway, non-Shipping debug components | MUST NOT embed combat state machines or duplicate `Movement` state |
 | **`ACharacter` Base (Thin Shell <= 180L)** | Shared component assembly (C++ default subobjects, never split ad-hoc in Blueprint SCS), narrow interface forwarding, `InitState` orchestration | MUST NOT branch on `UsesPlayerStateAbilitySystem()`; Player (`PS`-borrowed `Mixed` ASC) vs AI (local `Minimal` ASC) MUST be isolated polymorphically |
 | **`UWorldSubsystem`** | World-scoped registries, pure-fact `EventBus`, global pool/material coordinators, match flow/boundary/stage subsystems | MUST NOT mix unrelated domains; process-global mutable `static TMap` and raw `FDelegateHandle` are prohibited |
@@ -73,6 +73,24 @@ stateDiagram-v2
 
 - Dependent components and ViewModels MUST subscribe to state transitions with immediate replay if the target state was already reached.
 - Client `OnRep_PlayerState(nullptr)` (detached corpse on respawn) MUST immediately transition to `TornDown`: cancel timers, unbind all listeners from the shared `PlayerState` ASC, and forbid corpse writes from contaminating the newly possessed Pawn.
+
+### 2.4 Lyra Play-Mode Experience Componentization & Architecture Ratchets (`[ALL]`)
+Waiting rooms/lobbies, Deathmatch, Team Deathmatch, Training, CTF, Survival, Boss Rush, and future mini-games are **peer Gameplay Experiences**, NOT boolean flags or counters appended onto `APlayerState` or `ACharacter`:
+1. **Mode-Scoped `PlayerState` Components**:
+   - Mode-specific per-player replicated state (e.g., waiting-room slot/ready/host/team-pref/room-preview-emote in `RoomMemberComponent`; per-match stats in `PlayerMatchStatsComponent`) MUST live in dedicated replicated `UActorComponent`s (`SetIsReplicatedByDefault(true)`) mounted on `APlayerState`, NEVER as top-level `UPROPERTY(Replicated*)` fields on `APlayerState.h`.
+   - Maintain unambiguous naming separation between GameMode-side authoritative coordinator components (e.g., `MatchStatsComponent` EventBus scorer) and PlayerState-side replicated per-player components (e.g., `PlayerMatchStatsComponent`).
+   - Every PlayerState mode component MUST expose an explicit `CopyFrom()` invoked by `APlayerState::CopyProperties()` across `SeamlessTravel`, preserving cross-travel identity (host/slot/streak) while deterministically zeroing transient per-round state (ready/loadout-editing/room-emote/match-stats/stat-tags).
+2. **Extensible `FGameplayTagStackContainer` (`FFastArraySerializer`)**:
+   - Per-mode integer counters (captures, waves, revives, boss damage, objectives) SHOULD use a Lyra-style replicated `FGameplayTagStackContainer` inheriting `FFastArraySerializer` so new modes add metrics via `GameplayTag`s with **zero** `APlayerState.h` edits.
+   - Modules declaring `FFastArraySerializer` structs MUST explicitly link `"NetCore"` in `PublicDependencyModuleNames`, specialize `TStructOpsTypeTraits<T>::WithNetDeltaSerializer = true`, and maintain an O(1) non-replicated `TMap<FGameplayTag, int32>` index synchronized across ALL three FastArray client callbacks (`PreReplicatedRemove`, `PostReplicatedAdd`, `PostReplicatedChange`).
+3. **Transient Pawn Actions Belong to Pawn + GAS (Zero `PlayerState` Writebacks)**:
+   - In-match Pawn actions (including social emotes/taunts) MUST execute as Pawn-bound GAS abilities (`UGameplayAbility` with `ActivationOwnedTags` and GAS montage replication), NEVER by mutating `PlayerState` room-emote state or calling `PS->ClearActiveEmote()` from Pawn presentation components.
+   - Pawn-less lobby/room 3D preview emotes replicate on `RoomMemberComponent` as a single atomic `(Index, Sequence)` struct over an isolated `OnRoomEmoteTriggered` delegate (never broadcasting global room-state rebuilds).
+4. **Hard Architecture Ratchets in CI (`G-ARCH-RATCHET`)**:
+   - Relying on soft prompts allows host classes and monolith files to re-bloat over time. Projects MUST enforce a versioned JSON ratchet baseline (`ArchRatchetBaseline.json` — ceilings may only tighten downward) in pre-commit, pre-push, and Cloud CI with synthetic positive/negative `--self-test` probes covering:
+     - **`APlayerState` & Thin-Shell Ceilings**: top-level `Replicated*` property cap (`<= 4`), `ACharacter` base `<= 180` lines, core `ASC` `.cpp` thin-shell cap (e.g., `<= 450` lines), and zero Pawn-emote-to-`PlayerState` reverse coupling or manual loose `Emoting` tag writes;
+     - **Widget MVVM Purity**: `0` direct `UAbilitySystemGlobals` / `GetAbilitySystemComponent` / `GetNumericAttribute` / `HasMatchingGameplayTag` / `GetGameState<` / `LoadSynchronous` calls in any new UI Widget `.cpp`;
+     - **Single-File Monolith Ceiling**: every new runtime C++ file `<= 800` lines, and existing legacy monoliths strictly capped against growth.
 
 ---
 
