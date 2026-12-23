@@ -78,6 +78,10 @@ flowchart LR
 | **Active Owning `UGameplayAbility`** | Sole lifecycle arbitrator of its active montage; receives scheduled notify / `WaitGameplayEvent`, verifies authority & non-cancelled state, issues narrow commands to the Authority Domain Component | Mutating visual-only presentation directly on Dedicated Server or `#include`-ing `L5` VFX/Cosmetic actors (e.g., burst VFX pools) from `L2` combat abilities |
 | **Authority Domain Component** | Executes validated domain mutation (`DropItem`, `DetonateFuse`, `ConsumeItem`, `ShiftForm`) and replicates authoritative state | Polling montage playback positions in `Tick` or bypassing the Active Owning `GA` to subscribe directly to raw `AnimNotify` gameplay events |
 
+- **CI-Enforced Lyra Behavior Ownership Invariants** (see [01-core-architecture.md](01-core-architecture.md) §2.4.4):
+  1. **Zero Shadow Actions**: Transient character actions (item break stun, transformation entry, ring-out elimination, emotes) MUST execute as single-responsibility `UGameplayAbility`s (or bounded `HasDuration` GEs with `RemovalTagRequirements`) — never via external `PlayAnimMontage`/`Multicast*Montage` + `Infinite` lock GEs + `FTimerManager`.
+  2. **Zero Inverted Notify Bypass**: Domain components and `ASC` MUST NOT subscribe to `GenericGameplayEventCallbacks` to intercept montage notifies behind an active GA's back; active GAs consume their own timeline events and invoke narrow component commands, eliminating `IsActiveAbilityEventForBoundASC` patches and corpse cross-talk.
+  3. **Single Authoritative Death Pipeline**: All lethal paths (direct hit, recurring DoT/self-cost, ring-out/environmental kill) MUST converge into one authoritative Health/Death pipeline rather than scattering separate `Dead` GEs and `EventBus` calls across `ASC`, `DamageManager`, and stage subsystems.
 - Montage notify track layout, `BranchingPoint` vs `Queued` tick-type budgets, `>= 5ms` spacing, and terminal finisher track hygiene are specified in [07-animation-rigging.md](07-animation-rigging.md) §4.3.
 
 ---
