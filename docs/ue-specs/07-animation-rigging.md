@@ -72,9 +72,10 @@ flowchart TD
 2. **Pose Continuity & Blending Quality**:
    - Author smooth ease-out recovery frames between a move's peak pose (especially stretched/scaled limbs) and idle recovery, paired with explicit `BlendIn` / `BlendOut` / `UBlendProfile` settings — NEVER freeze a peak distorted pose on the final frame with a `0.05s` hard snap.
    - When retargeting or replacing a Montage's sequence (`RetargetMontageAnimation`), ALWAYS verify `Montage->GetSkeleton() == NewSequence->GetSkeleton()` and clamp `Notify` / `NotifyState` start/end links without collapsing duration to zero.
-3. **Notify Track Layout & Tick-Type Discipline**:
-   - Enforce consistent track ordering across all Montages: `01_CombatWindows`, `02_Movement`, `03_CancelBuffer`, `04_VFX`, `05_Audio`, `06_CameraExpression`.
-   - Use **`BranchingPoint`** (or external scheduling) ONLY on frame-critical gameplay/movement tracks and keep adjacent branching-point movement/combat windows separated by **`>= 5ms`** to avoid same-frame ordering ambiguity.
+3. **Notify Track Layout, `UAnimMetaData` & Tick-Type Discipline**:
+   - Enforce consistent track ordering across all Montages: `01_CombatWindows`, `02_CancelBuffer`, `03_VFX`, `04_Audio`, `05_CameraExpression`.
+   - **Zero Motion-Control NotifyStates**: Do NOT author capsule velocity or gravity overrides via `AnimNotifyState` tracks (e.g., `AnimNotifyState_CombatMovementControl`). Purely grounded footwork MUST bake Root Motion into the Root bone (`bEnableRootMotion = true`); airborne, gravity-switching, or landing-slide profiles MUST be attached as passive read-only `UAnimMetaData` on `UAnimMontage::MetaData` (strictly mutually exclusive with `bEnableRootMotion = true`; segment timings MUST NOT overlap or exceed montage length) and consumed by the owning GA ([02-combat-gameplay.md](02-combat-gameplay.md) §4.2).
+   - Use **`BranchingPoint`** (or external scheduling) ONLY on frame-critical gameplay tracks (`CombatWindows`, `CancelBuffer`) and keep adjacent branching-point windows separated by **`>= 5ms`** to avoid same-frame ordering ambiguity.
    - Pure audiovisual tracks (`VFX`, `Audio`, `Expression`) MUST use **`Queued`** tick type (minimizes montage evaluation fragmentation).
    - Terminal moves with no follow-up branches MUST NOT retain empty/unused `InputBuffer` notify states.
 4. **Paired Contextual Animation Assets (`UContextualAnimSceneAsset`, `CAS_*`)**:
