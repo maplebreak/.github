@@ -89,17 +89,28 @@ flowchart LR
 ## 4. Locomotion Prediction, Displacement & Contact (`CMC` & `FSavedMove`)
 
 1. **Pure `CMC::GetMaxSpeed()`**: Dynamic speed modifiers (sprint, block, carry, slow, buff, crouch) MUST derive deterministically inside `GetMaxSpeed()` from replicated attributes/tags and respect `IsCrouching()`. Callback-driven mutation of `MaxWalkSpeed` is prohibited (breaks client prediction reconciliation).
-2. **Single-Source Displacement**: Any active motion segment MUST have **exactly one** authoritative driver selected from:
-   - Baked Animation **Root Motion**;
-   - `FRootMotionSource` (e.g., `AnimNotifyState_CombatMovementControl`, dive/slide, `DamageOutcome_Movement` fixed-distance knockback);
-   - Standard CMC acceleration/gravity.
-   Dual-driving or fallback `AddActorWorldOffset` / `SetActorLocation` overrides are prohibited.
-3. **`FSavedMove` Frame-Event Preservation (`[ACT]` critical)**:
+2. **Lyra Dual-Core Displacement Boundary & Single-Source Ownership (`[ALL]`)**:
+   - **Prohibited Legacy Pattern**: MUST NOT drive capsule velocity, gravity suspension, or landing slides via `AnimNotifyState` callbacks (`TickPose` / `AnimNotifyState_CombatMovementControl` / `ICombatMotionControlInterface` in CMC). Visual `TickPose` runs outside `PerformMovement` and is never replayed by `FSavedMove_Character::ReplayMoves`, causing 30Hz/60Hz DS drift and CMC bloat.
+   - **Core 1 — Grounded Deterministic Footwork → Baked Animation Root Motion (`bEnableRootMotion = true`)**:
+     - Purely grounded moves with **no takeoff/airborne transition, no gravity switching, and no dynamic mid-air landing-slide branching** MUST bake horizontal displacement offline into the skeleton Root bone (absorbing original root micro-wobble into Pelvis/child bone and dividing by mesh scale). Zero custom runtime C++ is required; UE5 `ConstrainAnimRootMotionVelocity` natively preserves gravity `Z` when stepping off arena ledges.
+   - **Core 2 — Airborne, Takeoff, Gravity-Switch, Dynamic Landing-Slide & Combat Reactions → GA-Owned `FRootMotionSource` + `LaunchCharacter`**:
+     - Moves involving takeoff parabolas, anti-gravity hover/dives, variable terrain/height landing transitions (`ACharacter::LandedDelegate`), mid-air hit-confirm cutoffs, or combat reactions (block push, straight-line knockback, timed ground slide, hit rebound) MUST be owned by the active `UGameplayAbility` and driven into UE5 CMC physics via:
+       - Ballistic gravity arcs: `ACharacter::LaunchCharacter` (initial `Z` impulse) paired with `FRootMotionSource_ConstantForce` (`bEnableGravity = true` → `IgnoreZAccumulate`, XY-only control);
+       - Anti-gravity hover / fixed-slope dive: `FRootMotionSource_ConstantForce` (`bEnableGravity = false`, full XYZ override);
+       - Ground slides / block pushes: `FRootMotionSource_ConstantForce` (`bEnableGravity = true` + optional `StrengthOverTime` decay curve).
+     - **Passive Per-Montage Data Carrier (`UAnimMetaData`)**: Multi-segment moves and multi-montage GAs (`FollowupMontage`, `LandingMontage`, form/transformation swaps) SHOULD store read-only segment tables in a passive `UAnimMetaData` subclass attached to `UAnimMontage::MetaData` (zero `Tick`, zero `AnimInstance` callbacks), queried actively by the owning `GA` upon montage start to spawn/teardown its `UAbilityTask`.
+     - **UE 5.7 Interrupt Guard (Mandatory)**: In UE 5.7, `RemoveRootMotionSourceByID` sets `MarkedForRemoval`, and `CleanUpInvalidRootMotion` STILL executes `FinishVelocityParams` (`SetVelocity` / `ClampVelocity`). GA `RootMotionTask` wrappers MUST neutralize `FinishVelocityParams` (reset to `MaintainLastRootMotionVelocity`) before removing the source on non-natural interruption/cancellation/death.
+     - **Mutual Exclusion**: Any single `UAnimMontage` MUST NOT simultaneously enable `bEnableRootMotion = true` AND carry a `MotionProfile` `UAnimMetaData` (zero dual-driving; zero fallback `AddActorWorldOffset` / `SetActorLocation`).
+3. **Input Conditioning vs CMC Physics Boundary**:
+   - Hardware/keyboard signal conditioning (e.g., 1-frame / `16ms` diagonal key-swap directional release debounce to avoid dropping sprint) belongs strictly in the **local Input Layer** (`EnhancedInput` Modifier / `MapleInput` Handler) *before* `AddMovementInput` — never inside CMC, `FSavedMove`, or `CompressedFlags`. Bridging the micro-gap before `AddMovementInput` lets native `FSavedMove_Character::Acceleration` replicate it automatically with zero CMC state pollution.
+4. **`FSavedMove` Hygiene & Frame-Event Preservation (`[ACT]` critical)**:
+   - Pack custom saved-move fields into a single POD snapshot struct rather than manually copying 20+ loose fields across `Clear`/`SetMoveFor`/`CombineWith`/`PrepMoveFor`, and collapse repetitive GAS tag mirror booleans into compact bitmasks + descriptor tables.
    - Custom compressed movement flags (`FLAG_Custom_0..3`) that represent frame-triggering state (e.g., voluntary jump initiation, ledge-exit sprint coyote) MUST be snapshotted **before** `PerformMovement` transitions clear them; `PostUpdate` MUST NOT overwrite outgoing flags with post-landing/post-fall cleared values.
    - `PrepMoveFor` during replay MUST NOT clobber server-replicated authoritative slide/knockdown velocities.
-4. **Networked Rotation & Collision**:
+5. **Networked Rotation & Collision**:
    - Authoritative facing/turn rate MUST be enforced inside CMC (`PhysicsRotation` / root motion); high-frequency client `SetActorRotation` timers (e.g. 100Hz aim timers) are prohibited.
-   - `IsWalkable`, head-surface support, and body-to-body contact MUST read a single authoritative collision component; `SimulatedProxy` MUST sync vertical support geometry to prevent visual interpenetration.
+   - `IsWalkable`, head-surface support, and body-to-body contact MUST delegate geometry/policy to a single authoritative collision component (`CMC` keeps only thin virtual dispatchers); `SimulatedProxy` MUST sync vertical support geometry to prevent visual interpenetration.
+   - Cosmetic VFX (dust puffs, visual spin) and network correction telemetry MUST live in client Appearance components and World/FlightRecorder subsystems — never inside CMC.
 
 ---
 
