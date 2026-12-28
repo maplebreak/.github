@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/maplebreak/.github/ue-sonar/schema/code_scan.schema.json",
+  "title": "UE5 Sonar C++ x Lyra x Maple Static Code Scan Report (v6.0)",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "mode",
+    "quality_gate",
+    "by_category",
+    "by_rule",
+    "findings"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^6\\.\\d+\\.\\d+$" },
+    "repo": { "type": "string" },
+    "mode": { "type": "string" },
+    "include_plugins": { "type": "boolean" },
+    "files_scanned": { "type": "object" },
+    "quality_gate": {
+      "type": "object",
+      "required": ["BLOCKER", "CRITICAL", "MAJOR", "MINOR"]
+    },
+    "by_category": { "type": "object" },
+    "by_rule": { "type": "object" },
+    "architecture_contract_matrix": { "type": "object" },
+    "runtime_cpp_game_refs": { "type": "array" },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["rule_id", "severity", "category", "scope", "file", "line", "message"],
+        "properties": {
+          "rule_id": { "type": "string" },
+          "severity": { "type": "string", "enum": ["BLOCKER", "CRITICAL", "MAJOR", "MINOR"] },
+          "category": { "type": "string" },
+          "scope": { "type": "string" },
+          "file": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "message": { "type": "string" },
+          "snippet": { "type": "string" }
+        }
+      }
+    }
+  }
+}

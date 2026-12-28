@@ -1,0 +1,406 @@
+{
+  "schema_version": "6.0.0",
+  "description": "Materialized 14-Category Golden Sample Library (Compliant / NonCompliant / Exempt) for UE5 Sonar C++ x Lyra x Maple + Blueprint/AnimBP Asset IR Engine",
+  "code_cases": [
+    {
+      "name": "C01_CppQuality_Compliant",
+      "category": "01_CppQuality",
+      "kind": "compliant",
+      "files": [
+        { "src": "01_CppQuality/Compliant/GameCombatMathLibrary.h", "virtual_path": "Source/Game/Public/Combat/GameCombatMathLibrary.h" },
+        { "src": "01_CppQuality/Compliant/GameCombatMathLibrary.cpp", "virtual_path": "Source/Game/Private/Combat/GameCombatMathLibrary.cpp" }
+      ]
+    },
+    {
+      "name": "C01_CppQuality_Exempt",
+      "category": "01_CppQuality",
+      "kind": "exempt",
+      "files": [
+        { "src": "01_CppQuality/Exempt/ExemptCppQuality.cpp", "virtual_path": "Source/Game/Private/Combat/ExemptCppQuality.cpp" }
+      ]
+    },
+    {
+      "name": "C01_CppQuality_NonCompliant",
+      "category": "01_CppQuality",
+      "kind": "non_compliant",
+      "files": [
+        { "src": "01_CppQuality/NonCompliant/BadCppQuality.h", "virtual_path": "Source/Game/Public/Combat/BadCppQuality.h" },
+        { "src": "01_CppQuality/NonCompliant/BadCppQuality.cpp", "virtual_path": "Source/Game/Private/Combat/BadCppQuality.cpp" }
+      ],
+      "expected_rules": {
+        "CPP-S138": 1,
+        "CPP-S3776": 1,
+        "CPP-S2259": 1,
+        "CPP-S2637": 1,
+        "CPP-S5000": 3,
+        "CPP-S5001": 1,
+        "CPP-S5002": 1,
+        "CPP-S5003": 1,
+        "CPP-S5004": 1,
+        "CPP-S5005": 2,
+        "CPP-S5006": 1,
+        "CPP-S5007": 1,
+        "CPP-S5008": 1,
+        "CPP-S5009": 1,
+        "CPP-S1135": 1
+      }
+    },
+    {
+      "name": "C02_PawnAndVehicle_Compliant",
+      "category": "02_PawnAndVehicle",
+      "kind": "compliant",
+      "files": [
+        { "src": "02_PawnAndVehicle/Compliant/GameVehiclePawn.h", "virtual_path": "Source/Game/Public/Combat/Vehicles/GameVehiclePawn.h" },
+        { "src": "02_PawnAndVehicle/Compliant/GameCharacterBase.cpp", "virtual_path": "Source/Game/Private/Character/GameCharacterBase.cpp" }
+      ]
+    },
+    {
+      "name": "C02_PawnAndVehicle_NonCompliant",
+      "category": "02_PawnAndVehicle",
+      "kind": "non_compliant",
+      "files": [
+        { "src": "02_PawnAndVehicle/NonCompliant/BadVehiclePawn.h", "virtual_path": "Source/Game/Public/Combat/Vehicles/BadVehiclePawn.h" },
+        { "src": "02_PawnAndVehicle/NonCompliant/GameCharacterBase.cpp", "virtual_path": "Source/Game/Private/Character/GameCharacterBase.cpp" }
+      ],
+      "expected_rules": {
+        "ARCH-BOUNDARY-003": 1,
+        "UE-MAPLE-005": 1,
+        "UE-PAWN-002": 1,
+        "UE-PAWN-003": 1,
+        "UE-LYRA-008": 1
+      }
+    },
+    {
+      "name": "C03_MovementCMC_Compliant",
+      "category": "03_MovementCMC",
+      "kind": "compliant",
+      "files": [
+        { "src": "03_MovementCMC/Compliant/GameCharacterMovementComponent.cpp", "virtual_path": "Source/Game/Private/Character/GameCharacterMovementComponent.cpp" }
+      ]
+    },
+    {
+      "name": "C03_MovementCMC_NonCompliant",
+      "category": "03_MovementCMC",
+      "kind": "non_compliant",
+      "files": [
+        { "src": "03_MovementCMC/NonCompliant/GameCharacterMovementComponent.cpp", "virtual_path": "Source/Game/Private/Character/GameCharacterMovementComponent.cpp" },
+        { "src": "03_MovementCMC/NonCompliant/BadMotionAttackAbility.cpp", "virtual_path": "Source/Game/Private/AbilitySystem/Abilities/BadMotionAttackAbility.cpp" }
+      ],
+      "expected_rules": {
+        "ARCH-BOUNDARY-005": 2,
+        "UE-CMC-001": 1,
+        "UE-CMC-002": 1,
+        "UE-CMC-003": 1,
+        "UE-CMC-004": 1
+      }
+    },
+    {
+      "name": "C04_Interfaces_Compliant",
+      "category": "04_Interfaces",
+      "kind": "compliant",
+      "files": [
+        { "src": "04_Interfaces/Compliant/CleanStrikeAbility.cpp", "virtual_path": "Source/Game/Private/AbilitySystem/Abilities/CleanStrikeAbility.cpp" }
+      ]
+    },
+    {
+      "name": "C04_Interfaces_Exempt_CppOnlyInterface",
+      "category": "04_Interfaces",
+      "kind": "exempt",
+      "include_plugins": true,
+      "files": [
+        { "src": "04_Interfaces/Exempt/CombatAttackAbilityInterface.h", "virtual_path": "Plugins/MapleSample/Source/MapleSample/Public/CombatAttackAbilityInterface.h" },
+        { "src": "04_Interfaces/Exempt/ExemptInterfaceUser.cpp", "virtual_path": "Source/Game/Private/Combat/ExemptInterfaceUser.cpp" }
+      ]
+    },
+    {
+      "name": "C04_Interfaces_NonCompliant",
+      "category": "04_Interfaces",
+      "kind": "non_compliant",
+      "files": [
+        { "src": "04_Interfaces/NonCompliant/BadCoupledAbility.cpp", "virtual_path": "Source/Game/Private/AbilitySystem/Abilities/BadCoupledAbility.cpp" },
+        { "src": "04_Interfaces/NonCompliant/GameAbilitySystemComponent.cpp", "virtual_path": "Source/Game/Private/AbilitySystem/GameAbilitySystemComponent.cpp" }
+      ],
+      "expected_rules": {
+        "UE-MAPLE-001": 1,
+        "UE-MAPLE-003": 1,
+        "UE-IFACE-001": 2,
+        "ARCH-BOUNDARY-004": 1
+      }
+    },
+    {
+      "name": "C05_DataAssets_Compliant",
+      "category": "05_DataAssets",
+      "kind": "compliant",
+      "files": [
+        { "src": "05_DataAssets/Compliant/GameWeaponDataAsset.h", "virtual_path": "Source/Game/Public/Combat/GameWeaponDataAsset.h" }
+      ]
+    },
+    {
+      "name": "C05_DataAssets_NonCompliant",
+      "category": "05_DataAssets",
+      "kind": "non_compliant",
+      "config_ini": "[/Script/UnrealEd.ProjectPackagingSettings]\n+MapsToCook=(FilePath=\"/Game/Maps/Arena\")\n",
+      "files": [
+        { "src": "05_DataAssets/NonCompliant/BadWeaponDataAsset.h", "virtual_path": "Source/Game/Public/Combat/BadWeaponDataAsset.h" },
+        { "src": "05_DataAssets/NonCompliant/BadWeaponLoader.cpp", "virtual_path": "Source/Game/Private/Combat/BadWeaponLoader.cpp" }
+      ],
+      "expected_rules": {
+        "UE-LYRA-001": 1,
+        "UE-LYRA-002": 1,
+        "UE-LYRA-005": 1
+      }
+    },
+    {
+      "name": "C06_DataTables_Compliant",
+      "category": "06_DataTables",
+      "kind": "compliant",
+      "files": [
+        { "src": "06_DataTables/Compliant/CleanTableLookup.cpp", "virtual_path": "Source/Game/Private/Combat/CleanTableLookup.cpp" }
+      ]
+    },
+    {
+      "name": "C06_DataTables_NonCompliant",
+      "category": "06_DataTables",
+      "kind": "non_compliant",
+      "files": [
+        { "src": "06_DataTables/NonCompliant/BadTableLookup.cpp", "virtual_path": "Source/Game/Private/Combat/BadTableLookup.cpp" }
+      ],
+      "expected_rules": {
+        "UE-DT-001": 1,
+        "UE-DT-002": 1
+      }
+    },
+    {
+      "name": "C07_PlayerState_Compliant",
+      "category": "07_PlayerState",
+      "kind": "compliant",
+      "files": [
+        { "src": "07_PlayerState/Compliant/GamePlayerState.h", "virtual_path": "Source/Game/Public/Player/GamePlayerState.h" }
+      ]
+    },
+    {
+      "name": "C07_PlayerState_NonCompliant",
+      "category": "07_PlayerState",
+      "kind": "non_compliant",
+      "files": [
+        { "src": "07_PlayerState/NonCompliant/BadPlayerState.h", "virtual_path": "Source/Game/Public/Player/BadPlayerState.h" }
+      ],
+      "expected_rules": {
+        "ARCH-BOUNDARY-001": 1,
+        "UE-PS-001": 1,
+        "UE-PS-002": 1
+      }
+    },
+    {
+      "name": "C08_ViewModel_Compliant",
+      "category": "08_ViewModel",
+      "kind": "compliant",
+      "files": [
+        { "src": "08_ViewModel/Compliant/GameHudViewModel.cpp", "virtual_path": "Source/Game/Private/UI/ViewModels/GameHudViewModel.cpp" }
+      ]
+    },
+    {
+      "name": "C08_ViewModel_NonCompliant",
+      "category": "08_ViewModel",
+      "kind": "non_compliant",
+      "files": [
+        { "src": "08_ViewModel/NonCompliant/BadHudViewModel.cpp", "virtual_path": "Source/Game/Private/UI/ViewModels/BadHudViewModel.cpp" }
+      ],
+      "expected_rules": {
+        "UE-VM-001": 1,
+        "UE-VM-002": 1,
+        "UE-VM-003": 1
+      }
+    },
+    {
+      "name": "C09_WidgetCommonUI_Compliant",
+      "category": "09_WidgetCommonUI",
+      "kind": "compliant",
+      "files": [
+        { "src": "09_WidgetCommonUI/Compliant/GameSettingsModal.cpp", "virtual_path": "Source/Game/Private/UI/Widgets/GameSettingsModal.cpp" }
+      ]
+    },
+    {
+      "name": "C09_WidgetCommonUI_NonCompliant",
+      "category": "09_WidgetCommonUI",
+      "kind": "non_compliant",
+      "files": [
+        { "src": "09_WidgetCommonUI/NonCompliant/BadSettingsModal.cpp", "virtual_path": "Source/Game/Private/UI/Widgets/BadSettingsModal.cpp" }
+      ],
+      "expected_rules": {
+        "ARCH-BOUNDARY-008": 1,
+        "UE-LYRA-007": 2,
+        "UE-LYRA-002": 1,
+        "UE-UI-001": 1
+      }
+    },
+    {
+      "name": "C10_GameModeSecurity_Compliant",
+      "category": "10_GameModeSecurity",
+      "kind": "compliant",
+      "files": [
+        { "src": "10_GameModeSecurity/Compliant/CleanNetActor.h", "virtual_path": "Source/Game/Public/Core/CleanNetActor.h" },
+        { "src": "10_GameModeSecurity/Compliant/CleanArenaGameMode.cpp", "virtual_path": "Source/Game/Private/Core/CleanArenaGameMode.cpp" }
+      ]
+    },
+    {
+      "name": "C10_GameModeSecurity_Exempt_GCN",
+      "category": "10_GameModeSecurity",
+      "kind": "exempt",
+      "files": [
+        { "src": "10_GameModeSecurity/Exempt/GameplayCueNotify_HitSpark.cpp", "virtual_path": "Source/Game/Private/AbilitySystem/GameplayCueNotify_HitSpark.cpp" }
+      ]
+    },
+    {
+      "name": "C10_GameModeSecurity_NonCompliant",
+      "category": "10_GameModeSecurity",
+      "kind": "non_compliant",
+      "files": [
+        { "src": "10_GameModeSecurity/NonCompliant/BadNetActor.h", "virtual_path": "Source/Game/Public/Core/BadNetActor.h" },
+        { "src": "10_GameModeSecurity/NonCompliant/BadArenaGameMode.cpp", "virtual_path": "Source/Game/Private/Core/BadArenaGameMode.cpp" }
+      ],
+      "expected_rules": {
+        "UE-LYRA-003": 2,
+        "UE-LYRA-006": 1,
+        "UE-LYRA-009": 1,
+        "UE-GM-001": 1
+      }
+    },
+    {
+      "name": "C11_GAS_GA_GE_GC_Compliant",
+      "category": "11_GAS_GA_GE_GC",
+      "kind": "compliant",
+      "files": [
+        { "src": "11_GAS_GA_GE_GC/Compliant/SafeGameAbilitySystemComponent.cpp", "virtual_path": "Source/Game/Private/AbilitySystem/SafeGameAbilitySystemComponent.cpp" }
+      ]
+    },
+    {
+      "name": "C11_GAS_GA_GE_GC_NonCompliant",
+      "category": "11_GAS_GA_GE_GC",
+      "kind": "non_compliant",
+      "files": [
+        { "src": "11_GAS_GA_GE_GC/NonCompliant/BadGasAbility.cpp", "virtual_path": "Source/Game/Private/AbilitySystem/Abilities/BadGasAbility.cpp" },
+        { "src": "11_GAS_GA_GE_GC/NonCompliant/BadExternalCombatComponent.cpp", "virtual_path": "Source/Game/Private/Character/BadExternalCombatComponent.cpp" }
+      ],
+      "expected_rules": {
+        "UE-LYRA-004": 3,
+        "ARCH-BOUNDARY-006": 1,
+        "UE-MAPLE-004": 1,
+        "UE-GAS-001": 1
+      }
+    },
+    {
+      "name": "C12_PoolNotifyTests_Compliant",
+      "category": "12_PoolNotifyTests",
+      "kind": "compliant",
+      "files": [
+        { "src": "12_PoolNotifyTests/Compliant/CleanProjectileLauncher.cpp", "virtual_path": "Source/Game/Private/Combat/CleanProjectileLauncher.cpp" },
+        { "src": "12_PoolNotifyTests/Compliant/CleanCombatSpec.cpp", "virtual_path": "Source/GameAutomationTests/Private/CleanCombatSpec.cpp" }
+      ]
+    },
+    {
+      "name": "C12_PoolNotifyTests_Exempt_NetcodeSpec",
+      "category": "12_PoolNotifyTests",
+      "kind": "exempt",
+      "files": [
+        { "src": "12_PoolNotifyTests/Exempt/GameGasNetcodeSpec.cpp", "virtual_path": "Source/GameAutomationTests/Private/GameGasNetcodeSpec.cpp" }
+      ]
+    },
+    {
+      "name": "C12_PoolNotifyTests_NonCompliant",
+      "category": "12_PoolNotifyTests",
+      "kind": "non_compliant",
+      "files": [
+        { "src": "12_PoolNotifyTests/NonCompliant/BadProjectileAndBusComponent.cpp", "virtual_path": "Source/Game/Private/Combat/BadProjectileAndBusComponent.cpp" },
+        { "src": "12_PoolNotifyTests/NonCompliant/BadCombatSpec.cpp", "virtual_path": "Source/GameAutomationTests/Private/BadCombatSpec.cpp" }
+      ],
+      "expected_rules": {
+        "UE-MAPLE-002": 1,
+        "UE-POOL-001": 1,
+        "UE-LYRA-010": 1,
+        "UE-TEST-001": 1,
+        "UE-TEST-002": 1,
+        "UE-TEST-003": 1,
+        "UE-TEST-004": 1
+      }
+    },
+    {
+      "name": "C13_AnimInstanceAndLayers_Compliant",
+      "category": "13_AnimInstanceAndLayers",
+      "kind": "compliant",
+      "files": [
+        { "src": "13_AnimInstanceAndLayers/Compliant/GameLocomotionAnimInstance.cpp", "virtual_path": "Source/Game/Private/Animation/GameLocomotionAnimInstance.cpp" }
+      ]
+    },
+    {
+      "name": "C13_AnimInstanceAndLayers_NonCompliant",
+      "category": "13_AnimInstanceAndLayers",
+      "kind": "non_compliant",
+      "files": [
+        { "src": "13_AnimInstanceAndLayers/NonCompliant/BadLocomotionAnimInstance.cpp", "virtual_path": "Source/Game/Private/Animation/BadLocomotionAnimInstance.cpp" }
+      ],
+      "expected_rules": {
+        "UE-ANIM-001": 1,
+        "UE-ANIM-002": 1,
+        "UE-ANIM-003": 1
+      }
+    }
+  ],
+  "asset_ir_cases": [
+    {
+      "name": "A01_AssetIR_FullProject_Compliant",
+      "category": "14_AssetIR_BlueprintsAndAnimBP",
+      "kind": "compliant",
+      "ir_file": "14_AssetIR_BlueprintsAndAnimBP/Compliant/compliant_full_project_ir.json"
+    },
+    {
+      "name": "A02_AssetIR_StructuralExemptions_Exempt",
+      "category": "14_AssetIR_BlueprintsAndAnimBP",
+      "kind": "exempt",
+      "ir_file": "14_AssetIR_BlueprintsAndAnimBP/Exempt/exempt_pixel_ui_audio_ir.json"
+    },
+    {
+      "name": "A03_AssetIR_BlueprintGraphs_NonCompliant",
+      "category": "14_AssetIR_BlueprintsAndAnimBP",
+      "kind": "non_compliant",
+      "ir_file": "14_AssetIR_BlueprintsAndAnimBP/NonCompliant/noncompliant_blueprint_graph_ir.json",
+      "expected_rules": {
+        "UE-ASSET-002": 2,
+        "UE-ASSET-003": 4,
+        "UE-ASSET-004": 1,
+        "UE-ASSET-005": 1,
+        "UE-ASSET-015": 7
+      }
+    },
+    {
+      "name": "A04_AssetIR_AnimBPAndLinkedLayers_NonCompliant",
+      "category": "14_AssetIR_BlueprintsAndAnimBP",
+      "kind": "non_compliant",
+      "ir_file": "14_AssetIR_BlueprintsAndAnimBP/NonCompliant/noncompliant_animbp_linked_layer_ir.json",
+      "expected_rules": {
+        "UE-ASSET-006": 2,
+        "UE-ASSET-016": 6,
+        "UE-ASSET-017": 5
+      }
+    },
+    {
+      "name": "A05_AssetIR_ContentCookAndMotion_NonCompliant",
+      "category": "14_AssetIR_BlueprintsAndAnimBP",
+      "kind": "non_compliant",
+      "ir_file": "14_AssetIR_BlueprintsAndAnimBP/NonCompliant/noncompliant_content_cook_motion_ir.json",
+      "code_scan_file": "14_AssetIR_BlueprintsAndAnimBP/NonCompliant/code_scan_for_cook_cross_check.json",
+      "expected_rules": {
+        "UE-ASSET-001": 4,
+        "UE-ASSET-007": 2,
+        "UE-ASSET-008": 4,
+        "UE-ASSET-009": 3,
+        "UE-ASSET-010": 2,
+        "UE-ASSET-011": 4,
+        "UE-ASSET-012": 3,
+        "UE-ASSET-013": 2,
+        "UE-ASSET-014": 4,
+        "UE-ASSET-018": 1
+      }
+    }
+  ]
+}

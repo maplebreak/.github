@@ -1,0 +1,116 @@
+{
+  "schema_version": "6.0.0",
+  "content_root": "/Game/HeroProject",
+  "decode_graphs": true,
+  "redirectors": [],
+  "blueprints": [
+    {
+      "pkg": "/Game/HeroProject/Abilities/GA_Bad_UnsafeServer",
+      "class": "Blueprint",
+      "category": "GameplayAbility",
+      "ga": {
+        "net_execution_policy": "SERVER_INITIATED",
+        "net_security_policy": "CLIENT_OR_SERVER",
+        "replication_policy": "REPLICATE_NO",
+        "has_followup_or_landing_montage": true
+      },
+      "graph": {
+        "decoded": true,
+        "casts_to_concrete_character": ["BP_HeroPlayerCharacter_C"]
+      },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/Effects/GE_Bad_PeriodicAndInstant",
+      "class": "Blueprint",
+      "category": "GameplayEffect",
+      "ge": {
+        "duration_policy": "INSTANT",
+        "period": 0.5,
+        "modifiers_count": 1,
+        "executions": [],
+        "ge_components": ["TargetTagsGameplayEffectComponent"],
+        "cues_count": 0,
+        "additional_effects_count": 1,
+        "asset_tags_text": ""
+      },
+      "graph": { "decoded": true },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/Effects/GE_Bad_EmptyShell",
+      "class": "Blueprint",
+      "category": "GameplayEffect",
+      "ge": {
+        "duration_policy": "INSTANT",
+        "period": 0.0,
+        "modifiers_count": 0,
+        "executions": [],
+        "ge_components": [],
+        "cues_count": 0,
+        "additional_effects_count": 0,
+        "asset_tags_text": ""
+      },
+      "graph": { "decoded": true },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/Effects/GE_Bad_GrabZeroMod",
+      "class": "Blueprint",
+      "category": "GameplayEffect",
+      "ge": {
+        "duration_policy": "INSTANT",
+        "period": 0.0,
+        "modifiers_count": 0,
+        "executions": ["CombatDamageExecution"],
+        "ge_components": [],
+        "cues_count": 0,
+        "additional_effects_count": 0,
+        "asset_tags_text": "Combat.Opportunity.Grab"
+      },
+      "graph": { "decoded": true },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/Actors/BP_Bad_TickScanner",
+      "class": "Blueprint",
+      "category": "Actor",
+      "actor": { "always_relevant": true },
+      "graph": {
+        "decoded": true,
+        "active_event_tick": true,
+        "calls_get_all_actors": true,
+        "calls_delay_in_tick": true,
+        "calls_load_asset_blocking": true,
+        "calls_play_anim_montage": true
+      },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/UI/WBP_Bad_LegacyPopup",
+      "class": "WidgetBlueprint",
+      "category": "Widget",
+      "parent_class": "UserWidget",
+      "depends_on_raw_umg": true,
+      "depends_on_common_ui": false,
+      "graph": {
+        "decoded": true,
+        "calls_set_input_mode": true,
+        "raw_umg_button_count": 3,
+        "common_button_count": 0
+      },
+      "broken_deps": []
+    }
+  ],
+  "anim_layer_interfaces": [],
+  "anim_blueprints": [],
+  "materials": [],
+  "vfx": [],
+  "textures": [],
+  "anim_montages": [],
+  "anim_sequences": [],
+  "data_tables": [],
+  "data_assets": [],
+  "audio": [],
+  "cook_graph": { "existing_packages": [], "ini_refs": [], "gameplay_cue_paths": [], "zero_referencer_assets": [] }
+}

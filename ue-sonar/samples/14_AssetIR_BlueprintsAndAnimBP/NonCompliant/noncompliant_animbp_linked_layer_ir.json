@@ -1,0 +1,73 @@
+{
+  "schema_version": "6.0.0",
+  "content_root": "/Game/HeroProject",
+  "decode_graphs": true,
+  "redirectors": [],
+  "blueprints": [],
+  "anim_layer_interfaces": [
+    {
+      "pkg": "/Game/HeroProject/Animation/ALI_EmptyInterface",
+      "declared_layers": [],
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/Animation/ALI_HeroLocomotion",
+      "declared_layers": ["Locomotion_Idle", "Locomotion_Cycle", "Locomotion_Land"],
+      "broken_deps": []
+    }
+  ],
+  "anim_blueprints": [
+    {
+      "pkg": "/Game/HeroProject/Animation/ABP_Bad_HostMain",
+      "role": "HostMain",
+      "skeleton_missing": true,
+      "use_multi_threaded_update": false,
+      "implemented_interfaces": ["/Game/HeroProject/Animation/ALI_HeroLocomotion"],
+      "implemented_layer_graphs": [],
+      "linked_layer_names": ["Locomotion_Idle", "Locomotion_GhostUndeclared"],
+      "graph": {
+        "decoded": true,
+        "has_default_slot": false,
+        "has_linked_anim_layer_node": true,
+        "has_inertialization": false,
+        "active_bp_update_animation": true,
+        "bp_update_node_count": 9,
+        "calls_get_all_actors": true,
+        "calls_load_asset_blocking": true,
+        "casts_to_concrete_character": ["BP_HeroCharacter_C"]
+      },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/Animation/ABP_Layer_Bad_NoAli",
+      "role": "LinkedLayer",
+      "skeleton_missing": false,
+      "use_multi_threaded_update": true,
+      "implemented_interfaces": [],
+      "implemented_layer_graphs": [],
+      "linked_layer_names": [],
+      "graph": { "decoded": true },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/Animation/ABP_Layer_Bad_Incomplete",
+      "role": "LinkedLayer",
+      "skeleton_missing": false,
+      "use_multi_threaded_update": true,
+      "implemented_interfaces": ["/Game/HeroProject/Animation/ALI_HeroLocomotion"],
+      "implemented_layer_graphs": ["Locomotion_Idle"],
+      "linked_layer_names": [],
+      "graph": { "decoded": true },
+      "broken_deps": []
+    }
+  ],
+  "materials": [],
+  "vfx": [],
+  "textures": [],
+  "anim_montages": [],
+  "anim_sequences": [],
+  "data_tables": [],
+  "data_assets": [],
+  "audio": [],
+  "cook_graph": { "existing_packages": [], "ini_refs": [], "gameplay_cue_paths": [], "zero_referencer_assets": [] }
+}

@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/maplebreak/.github/ue-sonar/schema/asset_ir.schema.json",
+  "title": "UE5 Multi-Asset + Blueprint/AnimBP Graph IR (v6.0)",
+  "description": "Read-only, git-diffable JSON Intermediate Representation exported by Stage 1 ue_asset_ir_export.py and consumed by Stage 2 ue_asset_sonar_scan.py.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "content_root",
+    "redirectors",
+    "blueprints",
+    "anim_blueprints",
+    "anim_layer_interfaces",
+    "materials",
+    "vfx",
+    "textures",
+    "anim_montages",
+    "anim_sequences",
+    "data_tables",
+    "data_assets",
+    "audio",
+    "cook_graph"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^6\\.\\d+\\.\\d+$" },
+    "content_root": { "type": "string" },
+    "total_registry_entries": { "type": "integer", "minimum": 0 },
+    "class_distribution": { "type": "object" },
+    "redirectors": { "type": "array", "items": { "type": "string" } },
+    "blueprints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["pkg", "name", "asset_class", "category"],
+        "properties": {
+          "pkg": { "type": "string" },
+          "name": { "type": "string" },
+          "asset_class": { "type": "string" },
+          "category": { "type": "string", "enum": ["GameplayAbility", "GameplayEffect", "GameplayCue", "Actor", "Component", "AnimNotify", "Widget", "Object"] },
+          "parent_class": { "type": "string" },
+          "native_parent_class": { "type": "string" },
+          "blueprint_type": { "type": "string" },
+          "implemented_interfaces": { "type": "array", "items": { "type": "string" } },
+          "broken_deps": { "type": "array", "items": { "type": "string" } },
+          "graph": {
+            "type": "object",
+            "properties": {
+              "decoded": { "type": "boolean" },
+              "active_event_tick": { "type": "boolean" },
+              "event_graph_node_count": { "type": "integer" },
+              "calls_get_all_actors": { "type": "boolean" },
+              "calls_load_asset_blocking": { "type": "boolean" },
+              "calls_play_anim_montage": { "type": "boolean" },
+              "calls_set_input_mode": { "type": "boolean" },
+              "calls_delay_in_tick": { "type": "boolean" },
+              "casts_to_concrete_character": { "type": "array", "items": { "type": "string" } },
+              "raw_umg_button_count": { "type": "integer" },
+              "common_button_count": { "type": "integer" },
+              "called_functions": { "type": "array", "items": { "type": "string" } }
+            }
+          },
+          "ga": { "type": "object" },
+          "ge": { "type": "object" },
+          "gc": { "type": "object" },
+          "actor": { "type": "object" }
+        }
+      }
+    },
+    "anim_layer_interfaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["pkg", "name", "declared_layers"],
+        "properties": {
+          "pkg": { "type": "string" },
+          "name": { "type": "string" },
+          "declared_layers": { "type": "array", "items": { "type": "string" } },
+          "broken_deps": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "anim_blueprints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["pkg", "name"],
+        "properties": {
+          "pkg": { "type": "string" },
+          "name": { "type": "string" },
+          "role": { "type": "string", "enum": ["HostMain", "LinkedLayer", "Standalone", "Template"] },
+          "parent_class": { "type": "string" },
+          "native_parent_class": { "type": "string" },
+          "target_skeleton": { "type": "string" },
+          "skeleton_missing": { "type": "boolean" },
+          "compatible_skeletons": { "type": "array", "items": { "type": "string" } },
+          "use_multi_threaded_update": { "type": "boolean" },
+          "warn_about_blueprint_usage": { "type": "boolean" },
+          "implemented_interfaces": { "type": "array", "items": { "type": "string" } },
+          "linked_layer_names": { "type": "array", "items": { "type": "string" } },
+          "implemented_layer_graphs": { "type": "array", "items": { "type": "string" } },
+          "graph": {
+            "type": "object",
+            "properties": {
+              "decoded": { "type": "boolean" },
+              "has_default_slot": { "type": "boolean" },
+              "has_inertialization": { "type": "boolean" },
+              "has_linked_anim_layer_node": { "type": "boolean" },
+              "has_property_access": { "type": "boolean" },
+              "has_state_machine": { "type": "boolean" },
+              "active_bp_update_animation": { "type": "boolean" },
+              "bp_update_node_count": { "type": "integer" },
+              "calls_get_all_actors": { "type": "boolean" },
+              "calls_load_asset_blocking": { "type": "boolean" },
+              "casts_to_concrete_character": { "type": "array", "items": { "type": "string" } },
+              "anim_node_functions": { "type": "array", "items": { "type": "string" } }
+            }
+          },
+          "broken_deps": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "materials": { "type": "array" },
+    "vfx": { "type": "array" },
+    "textures": { "type": "array" },
+    "anim_montages": { "type": "array" },
+    "anim_sequences": { "type": "array" },
+    "data_tables": { "type": "array" },
+    "data_assets": { "type": "array" },
+    "audio": { "type": "array" },
+    "cook_graph": { "type": "object" }
+  }
+}

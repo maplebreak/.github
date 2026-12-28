@@ -1,6 +1,6 @@
 # UE 5.7 RPG & ACT Engineering Architecture Standards (`UE-SPECS`)
 
-- **Suite ID**: `UE-SPECS` (v2.3 — 8-Domain Modular Architecture + Lyra Play-Mode Componentization, UE 5.7 `Mixed`-Mode GAS Replication & Architecture Ratchet Governance)
+- **Suite ID**: `UE-SPECS` (v2.4 — 9-Domain Modular Architecture + UE5 Sonar v6.0 14-Category Samples & Blueprint/AnimBP Asset IR Governance)
 - **Home Repository**: `maplebreak/.github/docs/ue-specs/`
 - **Target Engine & Baseline**: Unreal Engine 5.7+ C++ Multiplayer, Lyra architectural patterns, GAS (`GameplayAbilities`), CommonUI + MVVM, PCG, Animation (`ACL` / `Linked Anim Layers` / `Control Rig`), Audio (`MetaSounds` / `AudioModulation` / `Quartz`), and the `Maple` plugin family (`MapleGAS`, `MapleInput`, `MapleCombat`, `MapleInventory`, `MapleInteraction`, `MapleFactions`).
 - **Genre Scope**: **Action (`ACT`)** (arena fighters, character action, third-person melee/ranged brawlers) and **Role-Playing Games (`RPG` / Action-RPG)** (stat/equipment progression, classes/jobs/forms, inventory, quests/interactions, factions, instanced dungeons & open/partitioned worlds).
@@ -23,6 +23,7 @@ Each engineering vertical owns an independent specification with **orthogonal le
 | **`UE-CONTENT`** | [06-asset-lifecycle-onboarding.md](06-asset-lifecycle-onboarding.md) | **Asset Ops & Onboarding Governance Lens**: **Part A** existing asset maintenance (folders/prefixes, `UAssetManager` zero-load index, Client/Server bundles, `CoreRedirects`, validators, regression matrices, LFS). **Part B** Zero-C++ onboarding ladder & 6 archetype checklists | Shared (`ACT` + `RPG`) |
 | **`UE-ANIM`** | [07-animation-rigging.md](07-animation-rigging.md) | **Technical Animation & Runtime Evaluation Lens**: Skeleton/IKRig/Interchange FBX, ACL compression & Additive/SyncMarker hygiene, worker-thread `Fast Path` ABP & State Machines & `Linked Anim Layers`, Montage slot/blend/track/Contextual asset authoring, ControlRig/IK/RBAN/Cloth/URO/DS-ticking | `ACT` pose/contact precision + `RPG` multi-rig scale |
 | **`UE-AUDIO`** | [08-audio-metasounds.md](08-audio-metasounds.md) | **Audio Signal, DSP & Mix Lens**: WAV mastering/Mono 3D/LUFS/streaming, `MSP_ -> MSS_ -> Preset` MetaSounds pyramid & Parameter Interfaces, Concurrency/Attenuation/voice caps, `Submix`/`AudioModulation` ducking/`Quartz` music, loop teardown & DS zero-audio | `ACT` clash clarity + `RPG` interactive soundscape |
+| **`UE-SONAR`** | [09-sonar-and-asset-ir-gate.md](09-sonar-and-asset-ir-gate.md) | **Automated Sonar & Multi-Asset/Blueprint/AnimBP IR Gate Lens**: 14-category materialized golden sample library (79 rules), Stage-1 read-only UE5 T3D->JSON IR decoder (`Blueprints`, `AnimBP`, `Linked Anim Layers`, `ALI_*`), Stage-2 zero-UE pure-Python Asset Sonar, line-level incremental Cloud CI reusable workflow | Shared (`ACT` + `RPG`) |
 
 ---
 
@@ -40,7 +41,7 @@ Before editing code, assets, shaders, levels, or filing Issues/PRs, autonomous a
 | Existing asset cleanup/migration, `DataTable`/`DataAsset` schema edits, `CoreRedirects`, `UAssetManager` catalogs, Asset Validators, Onboarding ANY new Character/Weapon/Skill/Item/Map/UI | `01-core-architecture.md`, `06-asset-lifecycle-onboarding.md` (+ target domain spec) | `01-core-architecture.md`, `06-asset-lifecycle-onboarding.md` (+ target domain spec) |
 | Skeletons, `IKRig`/`Retargeter`, `AnimSequence` compression, `BlendSpace`, `AnimBP` State Machines, `Linked Anim Layers`, `AnimMontage` slots/blends/tracks, `ContextualAnim` assets, Control Rig/IK/Cloth/URO | `07-animation-rigging.md` (+ `02-combat-gameplay.md` if altering combat triggers) | `07-animation-rigging.md` (+ `02-combat-gameplay.md` if altering combat triggers) |
 | `SoundWave` mastering, `MetaSounds` (`MSS_`/`MSP_`/Presets), `SoundConcurrency`, `SoundAttenuation`, `Submix`, `AudioModulation` ducking, `Quartz` interactive music, looping audio teardown | `08-audio-metasounds.md` | `08-audio-metasounds.md` |
-| Full-repo Code & Asset Review (CR) | All (`01`–`08`) | All (`01`–`08`) |
+| Full-repo Code & Asset Review (CR) / CI Sonar & Asset IR Gates | All (`01`–`09`) | All (`01`–`08`) + `.github/ue-sonar/` |
 
 ---
 

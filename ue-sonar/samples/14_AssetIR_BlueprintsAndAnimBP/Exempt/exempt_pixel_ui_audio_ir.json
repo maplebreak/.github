@@ -1,0 +1,110 @@
+{
+  "schema_version": "6.0.0",
+  "content_root": "/Game/HeroProject",
+  "decode_graphs": true,
+  "redirectors": [],
+  "blueprints": [
+    {
+      "pkg": "/Game/HeroProject/Core/BP_ArenaGameState",
+      "class": "Blueprint",
+      "category": "Actor",
+      "actor": { "always_relevant": true },
+      "graph": { "decoded": true },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/UI/Preview/BP_HeroPreviewStage",
+      "class": "Blueprint",
+      "category": "Actor",
+      "actor": { "always_relevant": false },
+      "graph": {
+        "decoded": true,
+        "calls_play_anim_montage": true
+      },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/Effects/GE_Grab_TriggerOnly",
+      "class": "Blueprint",
+      "category": "GameplayEffect",
+      "ge": {
+        "duration_policy": "INSTANT",
+        "period": 0.0,
+        "modifiers_count": 0,
+        "executions": ["CombatDamageExecution"],
+        "ge_components": [],
+        "cues_count": 0,
+        "additional_effects_count": 0,
+        "asset_tags_text": "Combat.Opportunity.AllowZeroDamageHit"
+      },
+      "graph": { "decoded": true },
+      "broken_deps": []
+    }
+  ],
+  "anim_layer_interfaces": [],
+  "anim_blueprints": [],
+  "materials": [],
+  "vfx": [
+    {
+      "pkg": "/Game/HeroProject/VFX/DA_VFX_ControlCancel",
+      "kind": "GameVFXPresetDataAsset",
+      "vfx_preset": { "is_control_preset": true, "layers_count": 0, "skeletal_layers_count": 0, "ribbon_trails_count": 0 },
+      "game_dependencies": [],
+      "broken_deps": []
+    }
+  ],
+  "textures": [
+    {
+      "pkg": "/Game/HeroProject/Art/Faces/T_Face_Smile",
+      "width": 64,
+      "height": 64,
+      "is_pow2": true,
+      "srgb": true,
+      "never_stream": true,
+      "compression": "TC_EDITOR_ICON",
+      "lod_group": "TEXTUREGROUP_CHARACTER"
+    },
+    {
+      "pkg": "/Game/HeroProject/UI/Icons/T_Icon_Sword",
+      "width": 128,
+      "height": 128,
+      "is_pow2": true,
+      "srgb": true,
+      "never_stream": true,
+      "compression": "TC_USER_INTERFACE2D",
+      "lod_group": "TEXTUREGROUP_UI"
+    },
+    {
+      "pkg": "/Game/HeroProject/VFX/T_Lut_Micro",
+      "width": 16,
+      "height": 16,
+      "is_pow2": true,
+      "srgb": false,
+      "never_stream": true,
+      "compression": "TC_EDITOR_ICON",
+      "lod_group": "TEXTUREGROUP_EFFECTS"
+    }
+  ],
+  "anim_montages": [],
+  "anim_sequences": [],
+  "data_tables": [],
+  "data_assets": [],
+  "audio": [
+    {
+      "pkg": "/Game/HeroProject/Audio/UI/SFX_ButtonClick",
+      "has_sound_class": true,
+      "has_attenuation": false,
+      "concurrency_count": 0,
+      "broken_deps": []
+    }
+  ],
+  "cook_graph": {
+    "existing_packages": [],
+    "ini_refs": ["/Game/HeroProject/Maps/Arena"],
+    "gameplay_cue_paths": ["/Game/HeroProject/GameplayCues"],
+    "zero_referencer_assets": [
+      { "pkg": "/Game/HeroProject/GameplayCues/GCN_HitSpark", "class": "Blueprint" },
+      { "pkg": "/Game/HeroProject/Maps/Arena", "class": "World" }
+    ]
+  }
+}

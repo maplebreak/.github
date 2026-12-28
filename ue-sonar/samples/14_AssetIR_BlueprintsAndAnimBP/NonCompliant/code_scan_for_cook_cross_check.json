@@ -1,0 +1,19 @@
+{
+  "schema_version": "6.0.0",
+  "runtime_cpp_game_refs": [
+    {
+      "file": "Source/Game/Private/Combat/BadLoader.cpp",
+      "line": 12,
+      "scope": "project",
+      "path": "/Game/HeroProject/Data/DA_MissingGhost.DA_MissingGhost",
+      "pkg": "/Game/HeroProject/Data/DA_MissingGhost"
+    },
+    {
+      "file": "Source/Game/Private/Combat/BadLoader.cpp",
+      "line": 18,
+      "scope": "project",
+      "path": "/Game/HeroProject/Data/DA_UncookedByCpp.DA_UncookedByCpp",
+      "pkg": "/Game/HeroProject/Data/DA_UncookedByCpp"
+    }
+  ]
+}
