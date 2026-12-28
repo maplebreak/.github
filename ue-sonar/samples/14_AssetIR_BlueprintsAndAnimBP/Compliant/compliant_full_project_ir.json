@@ -1,0 +1,241 @@
+{
+  "schema_version": "6.0.0",
+  "content_root": "/Game/HeroProject",
+  "decode_graphs": true,
+  "redirectors": [],
+  "blueprints": [
+    {
+      "pkg": "/Game/HeroProject/Abilities/GA_Hero_LightAttack",
+      "class": "Blueprint",
+      "category": "GameplayAbility",
+      "parent_class": "GameCombatAttackAbility",
+      "ga": {
+        "net_execution_policy": "SERVER_INITIATED",
+        "net_security_policy": "SERVER_ONLY_TERMINATION",
+        "replication_policy": "REPLICATE_YES",
+        "has_followup_or_landing_montage": true
+      },
+      "graph": {
+        "decoded": true,
+        "active_event_tick": false,
+        "calls_get_all_actors": false,
+        "calls_delay_in_tick": false,
+        "calls_load_asset_blocking": false,
+        "calls_play_anim_montage": true,
+        "calls_set_input_mode": false,
+        "raw_umg_button_count": 0,
+        "common_button_count": 0,
+        "casts_to_concrete_character": []
+      },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/Effects/GE_Hero_Stagger",
+      "class": "Blueprint",
+      "category": "GameplayEffect",
+      "parent_class": "GameplayEffect",
+      "ge": {
+        "duration_policy": "HAS_DURATION",
+        "period": 0.0,
+        "modifiers_count": 0,
+        "executions": [],
+        "ge_components": ["TargetTagsGameplayEffectComponent"],
+        "cues_count": 1,
+        "additional_effects_count": 0,
+        "asset_tags_text": "State.Stagger"
+      },
+      "graph": { "decoded": true },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/Vehicles/BP_Vehicle_Battery",
+      "class": "Blueprint",
+      "category": "Actor",
+      "parent_class": "GameVehicleCharacter",
+      "actor": { "always_relevant": false },
+      "graph": {
+        "decoded": true,
+        "active_event_tick": false,
+        "calls_get_all_actors": false,
+        "calls_delay_in_tick": false,
+        "calls_load_asset_blocking": false,
+        "calls_play_anim_montage": false,
+        "calls_set_input_mode": false,
+        "raw_umg_button_count": 0,
+        "common_button_count": 0,
+        "casts_to_concrete_character": []
+      },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/UI/WBP_SettingsModal",
+      "class": "WidgetBlueprint",
+      "category": "Widget",
+      "parent_class": "GameActivatableWidget",
+      "depends_on_common_ui": true,
+      "depends_on_raw_umg": false,
+      "graph": {
+        "decoded": true,
+        "active_event_tick": false,
+        "calls_set_input_mode": false,
+        "raw_umg_button_count": 0,
+        "common_button_count": 2,
+        "casts_to_concrete_character": []
+      },
+      "broken_deps": []
+    }
+  ],
+  "anim_layer_interfaces": [
+    {
+      "pkg": "/Game/HeroProject/Animation/ALI_HeroLocomotionLayer",
+      "declared_layers": ["Locomotion_Idle", "Locomotion_Cycle", "Locomotion_Jump"],
+      "broken_deps": []
+    }
+  ],
+  "anim_blueprints": [
+    {
+      "pkg": "/Game/HeroProject/Animation/ABP_HeroLocomotion",
+      "role": "HostMain",
+      "parent_class": "GameLocomotionAnimInstance",
+      "skeleton": "/Game/HeroProject/Rig/SK_Hero.SK_Hero",
+      "skeleton_missing": false,
+      "use_multi_threaded_update": true,
+      "implemented_interfaces": ["/Game/HeroProject/Animation/ALI_HeroLocomotionLayer"],
+      "implemented_layer_graphs": [],
+      "linked_layer_names": ["Locomotion_Idle", "Locomotion_Cycle", "Locomotion_Jump"],
+      "graph": {
+        "decoded": true,
+        "has_default_slot": true,
+        "has_linked_anim_layer_node": true,
+        "has_inertialization": true,
+        "has_property_access": true,
+        "active_bp_update_animation": false,
+        "bp_update_node_count": 0,
+        "calls_get_all_actors": false,
+        "calls_load_asset_blocking": false,
+        "casts_to_concrete_character": []
+      },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/Animation/ABP_Layer_HeroUnarmed",
+      "role": "LinkedLayer",
+      "parent_class": "GameLocomotionLayerAnimInstance",
+      "skeleton": "/Game/HeroProject/Rig/SK_Hero.SK_Hero",
+      "skeleton_missing": false,
+      "use_multi_threaded_update": true,
+      "implemented_interfaces": ["/Game/HeroProject/Animation/ALI_HeroLocomotionLayer"],
+      "implemented_layer_graphs": ["Locomotion_Idle", "Locomotion_Cycle", "Locomotion_Jump"],
+      "linked_layer_names": [],
+      "graph": {
+        "decoded": true,
+        "has_default_slot": false,
+        "has_linked_anim_layer_node": false,
+        "has_inertialization": false,
+        "has_property_access": true,
+        "active_bp_update_animation": false,
+        "bp_update_node_count": 0,
+        "calls_get_all_actors": false,
+        "calls_load_asset_blocking": false,
+        "casts_to_concrete_character": []
+      },
+      "broken_deps": []
+    }
+  ],
+  "materials": [
+    {
+      "pkg": "/Game/HeroProject/Materials/M_HeroBase",
+      "kind": "Material",
+      "material_domain": "MD_SURFACE",
+      "blend_mode": "BLEND_OPAQUE",
+      "two_sided": false,
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/Materials/MI_HeroSkin",
+      "kind": "MaterialInstanceConstant",
+      "parent_missing": false,
+      "broken_deps": []
+    }
+  ],
+  "vfx": [
+    {
+      "pkg": "/Game/HeroProject/VFX/NS_HitSpark",
+      "kind": "NiagaraSystem",
+      "niagara": { "has_effect_type": true, "warmup_time": 0.0, "fixed_bounds_set": true },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/VFX/DA_VFX_HitSpark",
+      "kind": "GameVFXPresetDataAsset",
+      "vfx_preset": { "is_control_preset": false, "layers_count": 2, "skeletal_layers_count": 0, "ribbon_trails_count": 0 },
+      "game_dependencies": ["/Game/HeroProject/VFX/NS_HitSpark"],
+      "broken_deps": []
+    }
+  ],
+  "textures": [
+    {
+      "pkg": "/Game/HeroProject/Art/T_Hero_N",
+      "width": 512,
+      "height": 512,
+      "is_pow2": true,
+      "srgb": false,
+      "never_stream": true,
+      "compression": "TC_NORMALMAP",
+      "lod_group": "TEXTUREGROUP_CHARACTERNORMALMAP"
+    }
+  ],
+  "anim_montages": [
+    {
+      "pkg": "/Game/HeroProject/Animation/AM_Hero_Light1",
+      "skeleton_missing": false,
+      "play_length": 0.65,
+      "blend_out_trigger_time": -1.0,
+      "notifies": [
+        {
+          "class": "AnimNotifyState_MeleeScan",
+          "is_state": true,
+          "start_time": 0.12,
+          "duration": 0.15,
+          "external_scheduling": false,
+          "trigger_on_dedicated_server": true
+        }
+      ]
+    }
+  ],
+  "anim_sequences": [
+    {
+      "pkg": "/Game/HeroProject/Animation/AS_Hero_Light1",
+      "skeleton_missing": false,
+      "effective_fps": 60.0,
+      "enable_root_motion": true
+    }
+  ],
+  "data_tables": [
+    {
+      "pkg": "/Game/HeroProject/Data/DT_HeroSkills",
+      "row_struct_missing": false,
+      "row_count": 12,
+      "broken_deps": []
+    }
+  ],
+  "data_assets": [],
+  "audio": [
+    {
+      "pkg": "/Game/HeroProject/Audio/Combat/SFX_SwordHit",
+      "has_sound_class": true,
+      "has_attenuation": true,
+      "concurrency_count": 1,
+      "broken_deps": []
+    }
+  ],
+  "cook_graph": {
+    "existing_packages": [
+      "/Game/HeroProject/Animation/AM_Hero_Light1",
+      "/Game/HeroProject/Audio/Combat/SFX_SwordHit"
+    ],
+    "ini_refs": ["/Game/HeroProject/Maps/Arena"],
+    "gameplay_cue_paths": ["/Game/HeroProject/GameplayCues"],
+    "zero_referencer_assets": []
+  }
+}

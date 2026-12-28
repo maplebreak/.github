@@ -1,0 +1,115 @@
+{
+  "schema_version": "6.0.0",
+  "content_root": "/Game/HeroProject",
+  "decode_graphs": true,
+  "redirectors": ["/Game/HeroProject/Old/R_LegacyRedirector"],
+  "blueprints": [],
+  "anim_layer_interfaces": [],
+  "anim_blueprints": [],
+  "materials": [
+    {
+      "pkg": "/Game/HeroProject/Materials/MI_BrokenParent",
+      "kind": "MaterialInstanceConstant",
+      "parent_missing": true,
+      "broken_deps": ["/Game/HeroProject/Materials/M_Deleted"]
+    },
+    {
+      "pkg": "/Game/HeroProject/Materials/M_HeavyGlass",
+      "kind": "Material",
+      "material_domain": "MD_SURFACE",
+      "blend_mode": "BLEND_TRANSLUCENT",
+      "two_sided": true,
+      "broken_deps": []
+    }
+  ],
+  "vfx": [
+    {
+      "pkg": "/Game/HeroProject/VFX/NS_Bad_Expensive",
+      "kind": "NiagaraSystem",
+      "niagara": { "has_effect_type": false, "warmup_time": 4.5, "fixed_bounds_set": false },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/VFX/DA_VFX_Empty",
+      "kind": "GameVFXPresetDataAsset",
+      "vfx_preset": { "is_control_preset": false, "layers_count": 0, "skeletal_layers_count": 0, "ribbon_trails_count": 0 },
+      "game_dependencies": [],
+      "broken_deps": []
+    }
+  ],
+  "textures": [
+    {
+      "pkg": "/Game/HeroProject/Art/T_BadWall_N",
+      "width": 300,
+      "height": 300,
+      "is_pow2": false,
+      "srgb": true,
+      "never_stream": false,
+      "compression": "TC_DEFAULT",
+      "lod_group": "TEXTUREGROUP_WORLD"
+    }
+  ],
+  "anim_montages": [
+    {
+      "pkg": "/Game/HeroProject/Animation/AM_Bad_MotionAndNotifies",
+      "skeleton_missing": true,
+      "play_length": 0.50,
+      "blend_out_trigger_time": 0.90,
+      "notifies": [
+        {
+          "class": "AnimNotifyState_MeleeScan",
+          "is_state": true,
+          "start_time": 0.60,
+          "duration": 0.0,
+          "external_scheduling": true,
+          "trigger_on_dedicated_server": false
+        },
+        {
+          "class": "AnimNotifyState_CombatMovementControl",
+          "is_state": true,
+          "start_time": 0.10,
+          "duration": 0.25,
+          "external_scheduling": false,
+          "trigger_on_dedicated_server": true
+        }
+      ]
+    }
+  ],
+  "anim_sequences": [
+    {
+      "pkg": "/Game/HeroProject/Animation/AS_Jump_HoverBad",
+      "skeleton_missing": true,
+      "effective_fps": 240.0,
+      "enable_root_motion": true
+    }
+  ],
+  "data_tables": [
+    {
+      "pkg": "/Game/HeroProject/Data/DT_EmptyBroken",
+      "row_struct_missing": true,
+      "row_count": 0,
+      "broken_deps": []
+    }
+  ],
+  "data_assets": [],
+  "audio": [
+    {
+      "pkg": "/Game/HeroProject/Audio/Combat/SFX_Unconfigured",
+      "has_sound_class": false,
+      "has_attenuation": false,
+      "concurrency_count": 0,
+      "broken_deps": []
+    }
+  ],
+  "cook_graph": {
+    "existing_packages": [
+      "/Game/HeroProject/Data/DA_UncookedByCpp"
+    ],
+    "ini_refs": [],
+    "gameplay_cue_paths": [],
+    "zero_referencer_assets": [
+      { "pkg": "/Game/HeroProject/Data/DA_UncookedByCpp", "class": "DataAsset" },
+      { "pkg": "/Game/HeroProject/Art/T_TrueOrphan", "class": "Texture2D" }
+    ]
+  }
+}

@@ -1,0 +1,82 @@
+name: UE5 Sonar v6.0 Governance & Reusable PR Gate
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "ue-sonar/**"
+      - ".github/workflows/ue-sonar-gate.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "ue-sonar/**"
+      - ".github/workflows/ue-sonar-gate.yml"
+  workflow_call:
+    inputs:
+      fail_on:
+        description: "Comma-separated severities that fail the incremental PR gate"
+        type: string
+        required: false
+        default: "BLOCKER,CRITICAL"
+      include_plugins:
+        description: "Also scan Plugins/*/Source"
+        type: boolean
+        required: false
+        default: false
+      sonar_ref:
+        description: "Ref of maplebreak/.github to pull ue-sonar toolkit from"
+        type: string
+        required: false
+        default: "main"
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  ue-sonar-v6:
+    name: UE5 Sonar v6.0 Self-Test (14 Categories) & Incremental Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout target repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Checkout maplebreak/.github ue-sonar toolkit (when called remotely)
+        if: github.repository != 'maplebreak/.github'
+        uses: actions/checkout@v4
+        with:
+          repository: maplebreak/.github
+          ref: ${{ inputs.sonar_ref || 'main' }}
+          sparse-checkout: ue-sonar
+          path: .ue-sonar-toolkit
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run 13-Category C++ & Asset/AnimBP IR Golden Sample Self-Tests
+        run: |
+          TOOLKIT_DIR="ue-sonar"
+          if [ "${{ github.repository }}" != "maplebreak/.github" ]; then
+            TOOLKIT_DIR=".ue-sonar-toolkit/ue-sonar"
+          fi
+          python3 "${TOOLKIT_DIR}/ue_sonar_code_scan.py" --self-test
+          python3 "${TOOLKIT_DIR}/ue_asset_sonar_scan.py" --self-test
+
+      - name: Run Line-Level Incremental UE5 Sonar Gate on PR Diff
+        if: github.repository != 'maplebreak/.github' && github.event_name == 'pull_request'
+        run: |
+          TOOLKIT_DIR=".ue-sonar-toolkit/ue-sonar"
+          EXTRA_ARGS=""
+          if [ "${{ inputs.include_plugins }}" = "true" ]; then
+            EXTRA_ARGS="--include-plugins"
+          fi
+          python3 "${TOOLKIT_DIR}/ue_sonar_code_scan.py" \
+            --repo . \
+            --diff-base "origin/${{ github.base_ref }}" \
+            --diff-scope lines \
+            --fail-on "${{ inputs.fail_on || 'BLOCKER,CRITICAL' }}" \
+            ${EXTRA_ARGS}
