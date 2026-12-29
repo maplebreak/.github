@@ -207,3 +207,81 @@ def decode_material_t3d(t3d: str) -> Dict[str, Any]:
         "custom_hlsl_node_count": len(custom_blocks),
         "max_custom_hlsl_lines": max_custom_lines,
     }
+
+
+def decode_statetree_t3d(t3d: str) -> Dict[str, Any]:
+    """Parse read-only T3D StateTree text (UE 5.7 does not expose schema/editor_data via Python get_editor_property)."""
+    if not t3d:
+        return {"decoded": False}
+
+    # Find runtime schema object class (exclude StateTreeEditorSchema)
+    schema_cls = ""
+    for m in re.finditer(r"Begin Object Class=/Script/[A-Za-z0-9_]+\.([A-Za-z0-9_]*Schema)\b", t3d):
+        cand = m.group(1)
+        if cand != "StateTreeEditorSchema":
+            schema_cls = cand
+            break
+
+    # Count distinct StateTreeState declarations (Class=... appears once per state object header)
+    state_count = len(re.findall(r"Begin Object Class=/Script/StateTreeEditorModule\.StateTreeState\b", t3d))
+    evaluator_count = len(re.findall(r"\bEvaluators\(\d+\)=", t3d))
+
+    return {
+        "decoded": True,
+        "schema_class": schema_cls,
+        "schema_missing": not bool(schema_cls),
+        "state_count": state_count,
+        "evaluator_count": evaluator_count,
+    }
+
+
+def decode_montage_metadata_t3d(t3d: str) -> Dict[str, Any]:
+    """Parse read-only T3D AnimMontage MetaData & MotionProfile Segments (UE 5.7 omits UAnimAsset::get_meta_data in Python)."""
+    if not t3d:
+        return {"decoded": False, "meta_data_classes": [], "motion_profile_segments": []}
+
+    meta_refs = re.findall(r'MetaData\(\d+\)="/Script/[^.]+\.([A-Za-z0-9_]+)\'([^\']+)\'"', t3d)
+    meta_classes: List[str] = []
+    segments_out: List[Dict[str, Any]] = []
+
+    for cls_name, obj_name in meta_refs:
+        meta_classes.append(cls_name)
+        if "MotionProfile" in cls_name or "Motion" in cls_name:
+            # Find the second Begin Object Name="<obj_name>" block that holds serialized properties
+            blocks = list(
+                re.finditer(
+                    rf'Begin Object Name="{re.escape(obj_name)}"[^\n]*\n(.*?)End Object',
+                    t3d,
+                    re.S,
+                )
+            )
+            body = blocks[-1].group(1) if blocks else ""
+            for sm in re.finditer(r"Segments\(\d+\)=\(([^\r\n]*)\)", body):
+                seg_txt = sm.group(1)
+                def _f(key: str, default: float = 0.0) -> float:
+                    km = re.search(rf"\b{key}=([0-9.eE+-]+)", seg_txt)
+                    return round(float(km.group(1)), 4) if km else default
+                def _s(key: str, default: str = "None") -> str:
+                    km = re.search(rf'\b{key}="?([A-Za-z0-9_]+)"?', seg_txt)
+                    return km.group(1) if km else default
+                def _b(key: str, default: bool = False) -> bool:
+                    km = re.search(rf"\b{key}=(True|False)", seg_txt)
+                    return (km.group(1) == "True") if km else default
+
+                segments_out.append({
+                    "section_name": _s("SectionName", "None"),
+                    "start_time": _f("StartTime", 0.0),
+                    "duration": _f("Duration", 0.1),
+                    "override_horizontal": _b("bOverrideHorizontal", True),
+                    "horizontal_speed": _f("HorizontalSpeed", 0.0),
+                    "vertical_mode": _s("VerticalMode", "Keep"),
+                    "vertical_speed": _f("VerticalSpeed", 0.0),
+                    "suspend_gravity": _b("bSuspendGravity", False),
+                    "slide_on_landing": _b("bSlideOnLanding", False),
+                })
+
+    return {
+        "decoded": True,
+        "meta_data_classes": meta_classes,
+        "motion_profile_segments": segments_out,
+    }

@@ -59,6 +59,8 @@ from ue_t3d_ir_parser import (
     decode_anim_blueprint_t3d,
     decode_blueprint_graph_t3d,
     decode_material_t3d,
+    decode_montage_metadata_t3d,
+    decode_statetree_t3d,
 )
 
 SEVERITY_ORDER = {"BLOCKER": 0, "CRITICAL": 1, "MAJOR": 2, "MINOR": 3}
@@ -469,10 +471,24 @@ def evaluate_asset_ir(
             st = float(n.get("start_time", 0.0) or 0.0)
             ext = n.get("external_scheduling", None)
             trig_ds = bool(n.get("trigger_on_dedicated_server", True))
-            if ext is True:
+            is_auth_notify = any(
+                k in ncls
+                for k in (
+                    "MeleeScan",
+                    "CombatMovement",
+                    "ComboWindow",
+                    "ResourceCost",
+                    "LaunchProjectile",
+                    "GrantInvulnerable",
+                    "PickupGrab",
+                    "TagWindow",
+                    "AttackOpportunity",
+                )
+            )
+            if is_auth_notify and ext is False:
                 add_finding(
                     findings, "UE-ASSET-011", "CRITICAL", "AnimNotify", pkg,
-                    f"{ncls} enables bEnableExternalScheduling=true (unreliable under 30Hz DS / montage interrupt)",
+                    f"Authority notify {ncls} disables bEnableExternalScheduling (required for deterministic headless DS execution)",
                 )
             if is_state and dur <= 0.001:
                 add_finding(
@@ -484,7 +500,7 @@ def evaluate_asset_ir(
                     findings, "UE-ASSET-011", "MAJOR", "AnimNotify", pkg,
                     f"Notify {ncls} start_time={st}s exceeds montage PlayLength={play_len}s",
                 )
-            if any(k in ncls for k in ("MeleeScan", "CombatMovement", "ComboWindow", "ResourceCost")) and not trig_ds:
+            if is_auth_notify and not trig_ds:
                 add_finding(
                     findings, "UE-ASSET-011", "CRITICAL", "AnimNotify", pkg,
                     f"Gameplay authority notify {ncls} disables bTriggerOnDedicatedServer (breaks headless DS combat)",
@@ -724,6 +740,10 @@ def run_self_test(samples_dir: Optional[pathlib.Path] = None) -> int:
             parsed = decode_anim_blueprint_t3d(t3d_text)
         elif parser_kind == "material":
             parsed = decode_material_t3d(t3d_text)
+        elif parser_kind == "statetree":
+            parsed = decode_statetree_t3d(t3d_text)
+        elif parser_kind == "montage_metadata":
+            parsed = decode_montage_metadata_t3d(t3d_text)
         else:
             probes.append((name, False, f"Unknown parser kind: {parser_kind}"))
             continue

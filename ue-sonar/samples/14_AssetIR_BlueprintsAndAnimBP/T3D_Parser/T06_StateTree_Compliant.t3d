@@ -1,0 +1,15 @@
+Begin Object Class=/Script/StateTreeModule.StateTree Name="ST_Combo_Light"
+   Begin Object Class=/Script/StateTreeEditorModule.StateTreeEditorData Name="StateTreeEditorData_0"
+      Begin Object Class=/Script/MapleCombat.MapleCombatComboComponentSchema Name="MapleCombatComboComponentSchema_0"
+      End Object
+      Begin Object Class=/Script/StateTreeEditorModule.StateTreeEditorSchema Name="StateTreeEditorSchema_0"
+      End Object
+      Begin Object Class=/Script/StateTreeEditorModule.StateTreeState Name="StateTreeState_0"
+         Begin Object Class=/Script/StateTreeEditorModule.StateTreeState Name="StateTreeState_1"
+         End Object
+         Begin Object Class=/Script/StateTreeEditorModule.StateTreeState Name="StateTreeState_2"
+         End Object
+      End Object
+      Evaluators(0)=(Node=/Script/Game.EvalCombatContext())
+   End Object
+End Object

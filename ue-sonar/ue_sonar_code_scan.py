@@ -1639,11 +1639,17 @@ def scan_repo(
         # CATEGORY 16: MapleInventory (OwnerOnly Replication, Fragment Purity & Interface)
         # =====================================================================
         # UE-INV-001: Player/Character/PlayerState inventory must use OwnerOnly (not Everyone)
-        if re.search(r"\bEInventoryReplicationMode::Everyone\b", clean):
-            is_world_container = any(tok in stem for tok in ("chest", "loot", "container", "crate", "vendor", "pickup", "stash"))
+        m_inv_everyone = re.search(
+            r"(?:SetInventoryReplicationMode\s*\(\s*EInventoryReplicationMode::Everyone\s*\)|"
+            r"\bReplicationMode\s*=\s*EInventoryReplicationMode::Everyone\b)",
+            clean,
+        )
+        if m_inv_everyone:
+            is_world_container = any(
+                tok in stem for tok in ("chest", "loot", "container", "crate", "vendor", "pickup", "stash", "shared")
+            )
             if not is_world_container:
-                m = re.search(r"\bEInventoryReplicationMode::Everyone\b", clean)
-                ln = clean.count("\n", 0, m.start()) + 1 if m else 1
+                ln = clean.count("\n", 0, m_inv_everyone.start()) + 1
                 emit(
                     "UE-INV-001", "CRITICAL", "16_MapleInventory", ln,
                     "Player/Character inventory sets EInventoryReplicationMode::Everyone (leaks private items & wastes net bandwidth; use OwnerOnly)",
