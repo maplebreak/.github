@@ -1,0 +1,107 @@
+Begin Object Class=/Script/Engine.Material Name="M_SharedSwitchAndMultiTap_Exempt"
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw0"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw1"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw2"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw3"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw4"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw5"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw6"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw7"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw8"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw9"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionTextureObjectParameter Name="TexObjRT"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionTextureSample Name="Tap0"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionTextureSample Name="Tap1"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionTextureSample Name="Tap2"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionTextureSample Name="Tap3"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionTextureSample Name="Tap4"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionTextureSample Name="Tap5"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionTextureSample Name="Tap6"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionTextureSample Name="Tap7"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionTextureSample Name="Tap8"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionTextureSampleParameter2D Name="SpriteParam"
+   End Object
+   Begin Object Name="Sw0"
+      ParameterName="bUseBaseTexture"
+   End Object
+   Begin Object Name="Sw1"
+      ParameterName="bUseBaseTexture"
+   End Object
+   Begin Object Name="Sw2"
+      ParameterName="bUseORMMap"
+   End Object
+   Begin Object Name="Sw3"
+      ParameterName="bUseORMMap"
+   End Object
+   Begin Object Name="Sw4"
+      ParameterName="bUseORMMap"
+   End Object
+   Begin Object Name="Sw5"
+      ParameterName="bUseORMMap"
+   End Object
+   Begin Object Name="Sw6"
+      ParameterName="bUseEmissiveMap"
+   End Object
+   Begin Object Name="Sw7"
+      ParameterName="bUseEmissiveMap"
+   End Object
+   Begin Object Name="Sw8"
+      ParameterName="bUseNormalMap"
+   End Object
+   Begin Object Name="Sw9"
+      ParameterName="bUseNormalMap"
+   End Object
+   Begin Object Name="TexObjRT"
+      ParameterName="PreviewRT"
+   End Object
+   Begin Object Name="Tap0"
+      TextureObject=(Expression="/Script/Engine.MaterialExpressionTextureObjectParameter'M_SharedSwitchAndMultiTap_Exempt:TexObjRT'")
+   End Object
+   Begin Object Name="Tap1"
+      TextureObject=(Expression="/Script/Engine.MaterialExpressionTextureObjectParameter'M_SharedSwitchAndMultiTap_Exempt:TexObjRT'")
+   End Object
+   Begin Object Name="Tap2"
+      TextureObject=(Expression="/Script/Engine.MaterialExpressionTextureObjectParameter'M_SharedSwitchAndMultiTap_Exempt:TexObjRT'")
+   End Object
+   Begin Object Name="Tap3"
+      TextureObject=(Expression="/Script/Engine.MaterialExpressionTextureObjectParameter'M_SharedSwitchAndMultiTap_Exempt:TexObjRT'")
+   End Object
+   Begin Object Name="Tap4"
+      TextureObject=(Expression="/Script/Engine.MaterialExpressionTextureObjectParameter'M_SharedSwitchAndMultiTap_Exempt:TexObjRT'")
+   End Object
+   Begin Object Name="Tap5"
+      TextureObject=(Expression="/Script/Engine.MaterialExpressionTextureObjectParameter'M_SharedSwitchAndMultiTap_Exempt:TexObjRT'")
+   End Object
+   Begin Object Name="Tap6"
+      TextureObject=(Expression="/Script/Engine.MaterialExpressionTextureObjectParameter'M_SharedSwitchAndMultiTap_Exempt:TexObjRT'")
+   End Object
+   Begin Object Name="Tap7"
+      TextureObject=(Expression="/Script/Engine.MaterialExpressionTextureObjectParameter'M_SharedSwitchAndMultiTap_Exempt:TexObjRT'")
+   End Object
+   Begin Object Name="Tap8"
+      TextureObject=(Expression="/Script/Engine.MaterialExpressionTextureObjectParameter'M_SharedSwitchAndMultiTap_Exempt:TexObjRT'")
+   End Object
+   Begin Object Name="SpriteParam"
+      ParameterName="SpriteTex"
+   End Object
+End Object

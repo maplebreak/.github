@@ -10,6 +10,13 @@ void UExemptCppQuality::DemonstrateLegitimateExemptions(const UObject* InObj, co
 {
     check(IsValid(InObj));
     check(Arr.Num() > 0);
+    checkf(InObj && InObj->Implements<UCombatDamageManagerInterface>(), TEXT("Pure template interface query is read-only"));
+
+    OnAbilityEnded.AddLambda([InstanceDataRef = Context.GetInstanceDataStructRef(*this)](const FAbilityEndedData& Data) mutable
+    {
+        (void)InstanceDataRef;
+        (void)Data;
+    });
 
     if (IsValid(GetWorld()) && GetWorld()->GetTimeSeconds() > 0.0f)
     {

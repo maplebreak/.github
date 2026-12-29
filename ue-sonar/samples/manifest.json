@@ -673,6 +673,16 @@
         "decoded": true,
         "meta_data_classes": ["GameMotionProfileMetaData"]
       }
+    },
+    {
+      "name": "T08_T3D_Material_SharedSwitchAndMultiTap_Exempt",
+      "parser": "material",
+      "t3d_file": "14_AssetIR_BlueprintsAndAnimBP/T3D_Parser/T08_Material_SharedSwitchAndMultiTap_Exempt.t3d",
+      "expected_fields": {
+        "decoded": true,
+        "static_switch_count": 4,
+        "texture_sampler_count": 2
+      }
     }
   ]
 }
