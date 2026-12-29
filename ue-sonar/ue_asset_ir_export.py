@@ -49,6 +49,8 @@ from ue_t3d_ir_parser import (
     decode_anim_blueprint_t3d,
     decode_blueprint_graph_t3d,
     decode_material_t3d,
+    decode_montage_metadata_t3d,
+    decode_statetree_t3d,
 )
 
 EAL = ue.EditorAssetLibrary
@@ -136,30 +138,29 @@ def export_asset_t3d_text(obj, tmp_dir: str, safe_name: str) -> str:
         return ""
 
 
-def decode_montage_motion_metadata(am) -> tuple[list[str], list[dict], bool]:
-    """Read-only extraction of UAnimMetaData classes, MotionProfile segments & composite root-motion flag."""
+def decode_montage_motion_metadata(am, tmp_dir: str, safe_name: str) -> tuple[list[str], list[dict], bool]:
+    """Read-only extraction of UAnimMetaData classes, MotionProfile segments & composite root-motion flag.
+
+    UE 5.7 Python omits UAnimAsset::get_meta_data(), so we probe find_meta_data_by_class(ue.AnimMetaData)
+    first (O(1)) and decode full segments via ue_t3d_ir_parser when any UAnimMetaData is attached.
+    """
     meta_classes: list[str] = []
     segments_out: list[dict] = []
-    metas = (am.get_meta_data() or []) if hasattr(am, "get_meta_data") else []
-    for meta in metas:
-        if not meta:
-            continue
-        cls_name = meta.get_class().get_name()
-        meta_classes.append(cls_name)
-        if "MotionProfile" in cls_name or "Motion" in cls_name:
-            raw_segs = list(safe_prop(meta, "segments", []) or [])
-            for seg in raw_segs:
-                segments_out.append({
-                    "section_name": str(safe_prop(seg, "section_name", "None") or "None"),
-                    "start_time": round(float(safe_prop(seg, "start_time", 0.0) or 0.0), 4),
-                    "duration": round(float(safe_prop(seg, "duration", 0.0) or 0.0), 4),
-                    "override_horizontal": bool(safe_prop(seg, "override_horizontal", safe_prop(seg, "b_override_horizontal", True))),
-                    "horizontal_speed": round(float(safe_prop(seg, "horizontal_speed", 0.0) or 0.0), 2),
-                    "vertical_mode": safe_enum(safe_prop(seg, "vertical_mode", "")),
-                    "vertical_speed": round(float(safe_prop(seg, "vertical_speed", 0.0) or 0.0), 2),
-                    "suspend_gravity": bool(safe_prop(seg, "suspend_gravity", safe_prop(seg, "b_suspend_gravity", False))),
-                    "slide_on_landing": bool(safe_prop(seg, "slide_on_landing", safe_prop(seg, "b_slide_on_landing", False))),
-                })
+
+    first_meta = None
+    if hasattr(am, "find_meta_data_by_class"):
+        try:
+            first_meta = am.find_meta_data_by_class(ue.AnimMetaData)
+        except Exception:
+            first_meta = None
+
+    if first_meta is not None:
+        t3d = export_asset_t3d_text(am, tmp_dir, safe_name)
+        parsed = decode_montage_metadata_t3d(t3d)
+        meta_classes = list(parsed.get("meta_data_classes", []) or [])
+        segments_out = list(parsed.get("motion_profile_segments", []) or [])
+        if not meta_classes:
+            meta_classes.append(first_meta.get_class().get_name())
 
     has_rm_seq = False
     try:
@@ -655,7 +656,10 @@ def main() -> None:
                         bool(safe_prop(obj, flag, False))
                         for flag in (
                             "b_enable_pose_trail", "enable_pose_trail",
+                            "b_stop_pose_trail", "stop_pose_trail",
                             "b_enable_alter_image_glow", "enable_alter_image_glow",
+                            "b_stop_attached_morph_layers", "stop_attached_morph_layers",
+                            "b_stop_ribbon_trails", "stop_ribbon_trails",
                             "b_trigger_camera_quake", "trigger_camera_quake",
                         )
                     )
@@ -693,7 +697,7 @@ def main() -> None:
                 am = EAL.load_asset(pkg)
                 if am is not None:
                     skel = am.get_skeleton() if hasattr(am, "get_skeleton") else safe_prop(am, "skeleton", None)
-                    meta_classes, motion_segs, has_rm_seq = decode_montage_motion_metadata(am)
+                    meta_classes, motion_segs, has_rm_seq = decode_montage_motion_metadata(am, tmp_dir, f"am_{idx}")
                     ir["anim_montages"].append({
                         "pkg": pkg,
                         "play_length": round(float(am.get_play_length()), 4),
@@ -753,17 +757,15 @@ def main() -> None:
             if cls == "StateTree":
                 deps, broken = collect_broken_deps(ar, a.package_name, content_root, all_pkg_set, ref_opts)
                 st = EAL.load_asset(pkg)
-                schema_obj = safe_prop(st, "schema", None) if st else None
-                ed_data = safe_prop(st, "editor_data", None) if st else None
-                sub_trees = list(safe_prop(ed_data, "sub_trees", []) or []) if ed_data else []
-                evaluators = list(safe_prop(ed_data, "evaluators", []) or []) if ed_data else []
+                st_t3d = export_asset_t3d_text(st, tmp_dir, f"st_{idx}") if st is not None else ""
+                st_parsed = decode_statetree_t3d(st_t3d)
                 compiled_ok = bool(st.is_ready_to_run()) if (st is not None and hasattr(st, "is_ready_to_run")) else True
                 ir["state_trees"].append({
                     "pkg": pkg,
-                    "schema_class": schema_obj.get_class().get_name() if schema_obj is not None else "",
-                    "schema_missing": schema_obj is None,
-                    "state_count": len(sub_trees),
-                    "evaluator_count": len(evaluators),
+                    "schema_class": st_parsed.get("schema_class", ""),
+                    "schema_missing": bool(st_parsed.get("schema_missing", True)) if st_parsed.get("decoded") else False,
+                    "state_count": int(st_parsed.get("state_count", 0)),
+                    "evaluator_count": int(st_parsed.get("evaluator_count", 0)),
                     "compiled_ok": compiled_ok,
                     "broken_deps": broken,
                 })

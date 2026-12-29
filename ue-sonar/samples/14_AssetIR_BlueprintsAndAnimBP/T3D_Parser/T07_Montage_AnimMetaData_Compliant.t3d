@@ -1,0 +1,9 @@
+Begin Object Class=/Script/Engine.AnimMontage Name="AM_Hero_JumpLight"
+   Begin Object Class=/Script/Game.GameMotionProfileMetaData Name="GameMotionProfileMetaData_0"
+   End Object
+   Begin Object Name="GameMotionProfileMetaData_0"
+      Segments(0)=(StartTime=0.250000,Duration=0.305000,HorizontalSpeed=722.400024,bSlideOnLanding=True)
+      Segments(1)=(SectionName="Recovery",StartTime=0.560000,Duration=0.220000)
+   End Object
+   MetaData(0)="/Script/Game.GameMotionProfileMetaData'GameMotionProfileMetaData_0'"
+End Object

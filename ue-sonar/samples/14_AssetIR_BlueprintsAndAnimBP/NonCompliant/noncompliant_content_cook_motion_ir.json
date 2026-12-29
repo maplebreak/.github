@@ -61,7 +61,7 @@
           "is_state": true,
           "start_time": 0.60,
           "duration": 0.0,
-          "external_scheduling": true,
+          "external_scheduling": false,
           "trigger_on_dedicated_server": false
         },
         {
@@ -69,7 +69,7 @@
           "is_state": true,
           "start_time": 0.10,
           "duration": 0.25,
-          "external_scheduling": false,
+          "external_scheduling": true,
           "trigger_on_dedicated_server": true
         }
       ]

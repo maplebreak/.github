@@ -399,7 +399,8 @@
       "category": "16_MapleInventory",
       "kind": "exempt",
       "files": [
-        { "src": "16_MapleInventory/Exempt/LootChestInventoryComponent.cpp", "virtual_path": "Source/Game/Private/Inventory/LootChestInventoryComponent.cpp" }
+        { "src": "16_MapleInventory/Exempt/LootChestInventoryComponent.cpp", "virtual_path": "Source/Game/Private/Inventory/LootChestInventoryComponent.cpp" },
+        { "src": "16_MapleInventory/Exempt/InventoryReplicationSwitch.cpp", "virtual_path": "Source/Game/Private/Inventory/MapleInventoryManagerComponent.cpp" }
       ]
     },
     {
@@ -650,6 +651,27 @@
         "texture_sampler_count": 3,
         "custom_hlsl_node_count": 1,
         "max_custom_hlsl_lines": 12
+      }
+    },
+    {
+      "name": "T06_T3D_StateTree_Compliant",
+      "parser": "statetree",
+      "t3d_file": "14_AssetIR_BlueprintsAndAnimBP/T3D_Parser/T06_StateTree_Compliant.t3d",
+      "expected_fields": {
+        "decoded": true,
+        "schema_class": "MapleCombatComboComponentSchema",
+        "schema_missing": false,
+        "state_count": 3,
+        "evaluator_count": 1
+      }
+    },
+    {
+      "name": "T07_T3D_Montage_AnimMetaData_Compliant",
+      "parser": "montage_metadata",
+      "t3d_file": "14_AssetIR_BlueprintsAndAnimBP/T3D_Parser/T07_Montage_AnimMetaData_Compliant.t3d",
+      "expected_fields": {
+        "decoded": true,
+        "meta_data_classes": ["GameMotionProfileMetaData"]
       }
     }
   ]

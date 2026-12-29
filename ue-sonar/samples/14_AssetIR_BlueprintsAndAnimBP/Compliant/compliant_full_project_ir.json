@@ -204,7 +204,7 @@
           "is_state": true,
           "start_time": 0.12,
           "duration": 0.15,
-          "external_scheduling": false,
+          "external_scheduling": true,
           "trigger_on_dedicated_server": true
         }
       ]
