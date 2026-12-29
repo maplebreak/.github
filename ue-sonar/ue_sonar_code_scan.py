@@ -498,6 +498,57 @@ def is_line_null_guarded(
     return False
 
 
+def has_unsafe_raw_lambda_capture(cap: str) -> bool:
+    """Return True if a C++ lambda capture clause captures raw `this`, `&`, or `&var`.
+
+    Properly distinguishes C++14 init-captures like `[InstanceDataRef = Context.GetInstanceDataStructRef(*this)]`
+    (where `*this` is evaluated immediately at lambda construction, not stored as raw `this`) and weak-pointer
+    captures (`WeakThis = TWeakObjectPtr<...>(this)`).
+    """
+    if not cap or not cap.strip():
+        return False
+    # Split on top-level commas outside (...) and <...>
+    items: List[str] = []
+    buf: List[str] = []
+    p_depth = 0
+    a_depth = 0
+    for ch in cap:
+        if ch == "(":
+            p_depth += 1
+        elif ch == ")":
+            p_depth = max(0, p_depth - 1)
+        elif ch == "<":
+            a_depth += 1
+        elif ch == ">":
+            a_depth = max(0, a_depth - 1)
+        elif ch == "," and p_depth == 0 and a_depth == 0:
+            items.append("".join(buf).strip())
+            buf = []
+            continue
+        buf.append(ch)
+    if buf:
+        items.append("".join(buf).strip())
+
+    has_weak = any("Weak" in it for it in items)
+    for it in items:
+        if not it:
+            continue
+        if "=" in it:
+            lhs, rhs = it.split("=", 1)
+            lhs_s = lhs.strip()
+            rhs_s = rhs.strip()
+            if lhs_s.startswith("&"):
+                return True
+            if rhs_s == "this" and not has_weak:
+                return True
+            continue
+        if it == "&" or it.startswith("&"):
+            return True
+        if it in ("this", "*this") and not has_weak:
+            return True
+    return False
+
+
 def is_in_legacy_engine_else_branch(raw_lines: List[str], line_idx_1: int) -> bool:
     """Return True if line sits inside an `#else` branch of an `#if ... ENGINE_MINOR_VERSION / ENGINE_MAJOR_VERSION` guard."""
     saw_else = False
@@ -790,7 +841,7 @@ def scan_repo(
         if is_cpp:
             for m in re.finditer(r"\b(?:AddLambda|CreateLambda|AsyncTask)\s*\([^\n;]*\[([^\]]*)\]", clean):
                 cap = m.group(1)
-                if re.search(r"\bthis\b|&", cap) and "Weak" not in cap:
+                if has_unsafe_raw_lambda_capture(cap):
                     ln = clean.count("\n", 0, m.start()) + 1
                     emit(
                         "CPP-S5004", "CRITICAL", "01_CppQuality", ln,
@@ -821,8 +872,8 @@ def scan_repo(
                 inner = m.group(1).strip()
                 if SAFE_CHECK_CALL_RE.match(inner):
                     continue
-                # Skip simple boolean expression calling only Is*/Get*/Has*/Find*/Num()/IsEmpty()
-                calls = re.findall(r"(?:->|\.)\s*([A-Za-z_]\w*)\s*\(", inner)
+                # Skip simple boolean expression calling only Is*/Get*/Has*/Find*/Num()/IsEmpty()/Implements<...>()
+                calls = re.findall(r"(?:->|\.)\s*([A-Za-z_]\w*)(?:\s*<[^>()]*>)?\s*\(", inner)
                 if calls and all(re.match(r"^(?:Is|Get|Has|Find|Can|Num|Contains|IsEmpty|Implements)", c) for c in calls):
                     continue
                 if "->" in inner or "." in inner or re.match(r"^[A-Z][A-Za-z0-9_]+\s*\(", inner):
@@ -1471,8 +1522,10 @@ def scan_repo(
                 continue
             if is_self_guarded_asc_file and not re.search(r"(?:->|\.)\s*(?:ResetAbilitySystemComponent|DestroyActiveState)\s*\(", c_ln):
                 continue
-            prev_ctx = "\n".join(clean_lines[max(0, ln - 4) : ln])
+            prev_ctx = "\n".join(clean_lines[max(0, ln - 10) : ln])
             if "GetOwnerActor() == GetOwner()" in prev_ctx:
+                continue
+            if re.search(r"(?:InOwnerActor|OwnerActor)\s*!=\s*(?:InAvatarActor|AvatarActor)", prev_ctx) and "else" in prev_ctx:
                 continue
             emit(
                 "UE-LYRA-004", "CRITICAL", "11_GAS_GA_GE_GC", ln,

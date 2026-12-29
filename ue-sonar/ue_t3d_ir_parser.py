@@ -176,17 +176,85 @@ def decode_anim_blueprint_t3d(t3d: str) -> Dict[str, Any]:
 
 
 def decode_material_t3d(t3d: str) -> Dict[str, Any]:
-    """Parse read-only T3D Material text for shader permutation, sampler & inline HLSL governance (UE-RENDER)."""
+    """Parse read-only T3D Material text for shader permutation, sampler & inline HLSL governance (UE-RENDER).
+
+    Deduplicates StaticSwitchParameter nodes by unique ParameterName (same switch name reused across
+    multiple material pins only adds 1 permutation bit) and deduplicates TextureSample nodes by distinct
+    texture source (multi-tap RGSS/bloom reads against one TextureObjectParameter share 1 hardware texture).
+    """
     if not t3d:
         return {"decoded": False}
 
-    static_switches = len(re.findall(r"Begin Object Class=/Script/Engine\.MaterialExpressionStaticSwitchParameter\b", t3d))
-    texture_samplers = len(
-        re.findall(
-            r"Begin Object Class=/Script/Engine\.MaterialExpressionTextureSample(?:Parameter(?:2D|Cube|2DArray|SubUV)?)?\b",
-            t3d,
+    # If UE5 exported Material.ExpressionCollection, restrict counting to live expression nodes
+    m_ec = re.search(r"ExpressionCollection=\(Expressions=\(([^)]*)\)\)", t3d)
+    live_names: Optional[set] = None
+    if m_ec:
+        parsed_live = set(re.findall(r":([A-Za-z0-9_]+)'", m_ec.group(1)))
+        if parsed_live:
+            live_names = parsed_live
+
+    def _find_prop_body(obj_name: str) -> str:
+        blocks = list(
+            re.finditer(
+                rf'Begin Object(?: Class=[^\s]+)? Name="{re.escape(obj_name)}"[^\n]*\n(.*?)End Object',
+                t3d,
+                re.S,
+            )
         )
-    )
+        return blocks[-1].group(1) if blocks else ""
+
+    # 1. Unique StaticSwitchParameters (true shader permutation exponent)
+    sw_keys: set = set()
+    for m in re.finditer(
+        r'Begin Object Class=/Script/Engine\.MaterialExpressionStaticSwitchParameter\s+Name="([^"]+)"',
+        t3d,
+    ):
+        node_name = m.group(1)
+        if live_names is not None and node_name not in live_names:
+            continue
+        body = _find_prop_body(node_name)
+        pm = re.search(r'ParameterName="([^"]+)"', body)
+        sw_keys.add(pm.group(1) if pm else node_name)
+    static_switches = len(sw_keys)
+
+    # 2. Distinct TextureObjectParameter names (so multi-tap reads against one RT/TextureObject count once)
+    tex_obj_param_names: Dict[str, str] = {}
+    for m in re.finditer(
+        r'Begin Object Class=/Script/Engine\.MaterialExpressionTextureObject(?:Parameter)?\s+Name="([^"]+)"',
+        t3d,
+    ):
+        obj_name = m.group(1)
+        body = _find_prop_body(obj_name)
+        pm = re.search(r'ParameterName="([^"]+)"', body)
+        tm = re.search(r'Texture="([^"]+)"', body)
+        tex_obj_param_names[obj_name] = (
+            f"obj_param:{pm.group(1)}" if pm else (f"obj_tex:{tm.group(1)}" if tm else f"obj:{obj_name}")
+        )
+
+    # 3. Distinct hardware texture sampler sources across TextureSample* expressions
+    sampler_sources: set = set()
+    for m in re.finditer(
+        r'Begin Object Class=/Script/Engine\.MaterialExpressionTextureSample(?:Parameter(?:2D|Cube|2DArray|SubUV)?)?\s+Name="([^"]+)"',
+        t3d,
+    ):
+        node_name = m.group(1)
+        if live_names is not None and node_name not in live_names:
+            continue
+        body = _find_prop_body(node_name)
+        tobj = re.search(r'TextureObject=\(Expression="[^"]*:([A-Za-z0-9_]+)\'"', body)
+        pname = re.search(r'ParameterName="([^"]+)"', body)
+        tref = re.search(r'Texture="([^"]+)"', body)
+        if tobj:
+            ref_node = tobj.group(1)
+            sampler_sources.add(tex_obj_param_names.get(ref_node, f"obj:{ref_node}"))
+        elif pname:
+            sampler_sources.add(f"param:{pname.group(1)}")
+        elif tref:
+            sampler_sources.add(f"tex:{tref.group(1)}")
+        else:
+            sampler_sources.add(f"node:{node_name}")
+    texture_samplers = len(sampler_sources)
+
     custom_blocks = re.findall(
         r"Begin Object Class=/Script/Engine\.MaterialExpressionCustom\b[^\n]*\n(.*?)End Object",
         t3d,

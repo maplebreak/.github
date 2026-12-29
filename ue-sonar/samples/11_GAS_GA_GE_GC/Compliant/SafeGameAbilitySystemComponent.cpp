@@ -12,6 +12,18 @@ void USafeGameAbilitySystemComponent::DestroyActiveState()
     Super::DestroyActiveState();
 }
 
+void USafeGameAbilitySystemComponent::InitAbilityActorInfo(AActor* InOwnerActor, AActor* InAvatarActor)
+{
+    if (IsValid(InOwnerActor) && InOwnerActor != InAvatarActor)
+    {
+        ResetAvatarTransientState();
+    }
+    else
+    {
+        ResetAbilitySystemComponent();
+    }
+}
+
 void USafeGameAbilitySystemComponent::ApplySafeState(const FGameplayTagContainer& Tags, const FGameplayTag& CueTag, const FGameplayCueParameters& Params)
 {
     #if (ENGINE_MAJOR_VERSION > 5) || (ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 7)
