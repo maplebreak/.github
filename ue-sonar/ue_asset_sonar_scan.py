@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Stage 2: Pure-Python UE5 Asset & Blueprint/AnimBP Graph Sonar Engine (v6.0 — Zero UE Editor dependency).
+"""Stage 2: Pure-Python UE5 Asset & Blueprint/AnimBP/Material/Level/StateTree Graph Sonar Engine (v6.1 — Zero UE Editor dependency).
 
-Consumes readable `asset_ir.json` (schema v6.0.0) exported by Stage 1 (`ue_asset_ir_export.py`) plus
-optional `code_scan.json` from `ue_sonar_code_scan.py`, evaluates 18 deterministic `UE-ASSET-*` rules:
+Consumes readable `asset_ir.json` (schema v6.1.0) exported by Stage 1 (`ue_asset_ir_export.py`) plus
+optional `code_scan.json` from `ue_sonar_code_scan.py`, evaluates 22 deterministic `UE-ASSET-*` rules:
   - UE-ASSET-001: Redirectors, broken deps, C++ <-> Cook MISSING_ASSET / UNCOOKED_CPP_STRING_REF
   - UE-ASSET-002: GameplayAbility BP net security & replication policies
   - UE-ASSET-003: GameplayEffect BP periodic/instant/empty/zero-mod AllowZeroDamageHit semantics
@@ -25,8 +25,18 @@ optional `code_scan.json` from `ue_sonar_code_scan.py`, evaluates 18 determinist
   - UE-ASSET-017: [v6.0] Linked Anim Layer & AnimLayerInterface (ALI_*) Contract Sonar
                          (empty ALI interface, LinkedLayer missing ALI interface, LinkedLayer missing
                           layer graph implementation, HostMain linking undeclared layer or incompatible skeleton)
-  - UE-ASSET-018: [v6.0] Lyra Dual-Core Motion Asset Contract (legacy AnimNotifyState_CombatMovementControl
-                         forbidden on migrated montages; air/jump montages use UAnimMetaData, not legacy notifies)
+  - UE-ASSET-018: [v6.1] Lyra Dual-Core Motion & UAnimMetaData Asset Contract (legacy AnimNotifyState_CombatMovementControl
+                         forbidden; dual-head RootMotion + MotionProfileMetaData conflict forbidden; MotionProfileMetaData
+                         segment count, bounds, duration & non-overlap validation)
+  - UE-ASSET-019: [v6.1] Material Graph Shader Budget & Usage Sonar (UE-RENDER: static switches <= 8,
+                         texture samplers <= 8, inline Custom HLSL <= 10 lines, skeletal mesh usage flag)
+  - UE-ASSET-020: [v6.1] Level Lighting & LocalFogVolume Hygiene Sonar (UE-LEVEL L-01..L-08: single shadow-casting
+                         directional key, ContactShadowLength == 0, no CapturedScene SkyLight without sky dome,
+                         LFV count <= 4, non-zero extinction, zero playable-zone overlap, zero ACT motion blur)
+  - UE-ASSET-021: [v6.1] StateTree / AI Asset Integrity Sonar (MapleBot / MapleCombat: valid Schema, >= 1 state,
+                         compiled_ok == true)
+  - UE-ASSET-022: [v6.1] Maple DataAsset Family Integrity Sonar (MapleInputSetup IMC/null handlers,
+                         MapleInventoryItem fragments, NinjaFaction FactionTag, MapleGAS null abilities)
 
 Usage:
   python ue_asset_sonar_scan.py --self-test [--samples-dir <path>]
@@ -40,6 +50,16 @@ import json
 import pathlib
 import sys
 from typing import Any, Dict, List, Optional, Set, Tuple
+
+_SCRIPT_DIR = str(pathlib.Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
+from ue_t3d_ir_parser import (
+    decode_anim_blueprint_t3d,
+    decode_blueprint_graph_t3d,
+    decode_material_t3d,
+)
 
 SEVERITY_ORDER = {"BLOCKER": 0, "CRITICAL": 1, "MAJOR": 2, "MINOR": 3}
 
@@ -97,6 +117,7 @@ def evaluate_asset_ir(
     check_broken(ir.get("vfx", []), "VFX")
     check_broken(ir.get("data_tables", []), "DataTable")
     check_broken(ir.get("data_assets", []), "DataAsset")
+    check_broken(ir.get("state_trees", []), "StateTree")
     check_broken(ir.get("audio", []), "Audio")
 
     code_ref_pkgs: Set[str] = set()
@@ -328,7 +349,7 @@ def evaluate_asset_ir(
                         f"HostMain references LinkedAnimLayer slot(s) not declared in its ALI interfaces: {undeclared[:5]}",
                     )
 
-    # UE-ASSET-007: Materials
+    # UE-ASSET-007 & UE-ASSET-019: Materials & Material Graph Shader Budgets (UE-RENDER)
     for mat in ir.get("materials", []) or []:
         pkg = mat.get("pkg", "")
         kind = mat.get("kind", "")
@@ -339,6 +360,30 @@ def evaluate_asset_ir(
                 add_finding(
                     findings, "UE-ASSET-007", "MINOR", "Material", pkg,
                     "Two-sided translucent surface Master Material (verify GPU overdraw budget)",
+                )
+            sw_cnt = int(mat.get("static_switch_count", 0) or 0)
+            if sw_cnt > 8:
+                add_finding(
+                    findings, "UE-ASSET-019", "MAJOR", "Material Graph", pkg,
+                    f"Master Material has {sw_cnt} StaticSwitchParameters (> 8 cap -> shader permutation explosion)",
+                )
+            samp_cnt = int(mat.get("texture_sampler_count", 0) or 0)
+            if samp_cnt > 8:
+                add_finding(
+                    findings, "UE-ASSET-019", "MAJOR", "Material Graph", pkg,
+                    f"Master Material uses {samp_cnt} texture samplers (> 8 UE-RENDER budget)",
+                )
+            hlsl_lines = int(mat.get("max_custom_hlsl_lines", 0) or 0)
+            if hlsl_lines > 10:
+                add_finding(
+                    findings, "UE-ASSET-019", "MAJOR", "Material Graph", pkg,
+                    f"Material Custom HLSL node embeds {hlsl_lines} inline lines (> 10 lines; extract to Shaders/Private/*.ush)",
+                )
+            is_skel_mat = ("/Characters/" in pkg or "/Skeletal/" in pkg) and mat.get("material_domain", "MD_SURFACE") != "MD_UI"
+            if is_skel_mat and ("used_with_skeletal_mesh" in mat) and not mat.get("used_with_skeletal_mesh", True):
+                add_finding(
+                    findings, "UE-ASSET-019", "CRITICAL", "Material Graph", pkg,
+                    "Character/Skeletal surface Material disables bUsedWithSkeletalMesh (falls back to WorldGridMaterial at runtime)",
                 )
 
     # UE-ASSET-008: VFX
@@ -451,6 +496,44 @@ def evaluate_asset_ir(
                     f"Legacy {ncls} present on montage (migrate to baked ground RootMotion or UAnimMetaData motion profile)",
                 )
 
+        # UE-ASSET-018 (v6.1): Deep UAnimMetaData MotionProfile validation & dual-head displacement exclusion
+        meta_classes = [str(m) for m in (am.get("meta_data_classes", []) or [])]
+        has_motion_meta = any("MotionProfile" in m for m in meta_classes)
+        has_rm_seq = bool(am.get("has_root_motion_sequences", False))
+        if has_motion_meta and has_rm_seq:
+            add_finding(
+                findings, "UE-ASSET-018", "CRITICAL", "Animation Motion", pkg,
+                "Dual-head displacement conflict: montage enables RootMotion sequences AND attaches MotionProfile UAnimMetaData",
+            )
+        if has_motion_meta and "motion_profile_segments" in am:
+            segs = list(am.get("motion_profile_segments", []) or [])
+            if not segs:
+                add_finding(
+                    findings, "UE-ASSET-018", "MAJOR", "Animation Motion", pkg,
+                    "MotionProfile UAnimMetaData attached with 0 segments (empty motion recipe)",
+                )
+            else:
+                by_section: Dict[str, List[Tuple[float, float]]] = collections.defaultdict(list)
+                for s_idx, seg in enumerate(segs):
+                    sec = str(seg.get("section_name", "None") or "None")
+                    st_t = float(seg.get("start_time", 0.0) or 0.0)
+                    dur_t = float(seg.get("duration", 0.0) or 0.0)
+                    if st_t < -0.0001 or dur_t <= 0.001 or (play_len > 0.05 and st_t + dur_t > play_len + 0.05):
+                        add_finding(
+                            findings, "UE-ASSET-018", "CRITICAL", "Animation Motion", pkg,
+                            f"MotionProfile UAnimMetaData segment[{s_idx}] timing out of bounds (start={st_t}s, dur={dur_t}s, playLen={play_len}s)",
+                        )
+                    by_section[sec].append((st_t, st_t + dur_t))
+                for sec, intervals in by_section.items():
+                    intervals.sort()
+                    for i in range(1, len(intervals)):
+                        if intervals[i][0] < intervals[i - 1][1] - 0.002:
+                            add_finding(
+                                findings, "UE-ASSET-018", "CRITICAL", "Animation Motion", pkg,
+                                f"MotionProfile UAnimMetaData has overlapping segments in section '{sec}' ({intervals[i - 1]} vs {intervals[i]})",
+                            )
+                            break
+
     # UE-ASSET-012: AnimSequences
     for seq in ir.get("anim_sequences", []) or []:
         pkg = seq.get("pkg", "")
@@ -475,6 +558,83 @@ def evaluate_asset_ir(
             add_finding(findings, "UE-ASSET-013", "CRITICAL", "DataTable", pkg, "DataTable has null RowStruct")
         if int(dt.get("row_count", 0) or 0) == 0:
             add_finding(findings, "UE-ASSET-013", "MINOR", "DataTable", pkg, "DataTable contains 0 rows")
+
+    # UE-ASSET-020: Level Lighting & LocalFogVolume Hygiene (UE-LEVEL L-01..L-08)
+    for lvl in ir.get("levels", []) or []:
+        pkg = lvl.get("pkg", "")
+        dir_casters = int(lvl.get("directional_shadow_caster_count", 0) or 0)
+        if dir_casters > 1:
+            add_finding(
+                findings, "UE-ASSET-020", "CRITICAL", "Level Lighting", pkg,
+                f"Level has {dir_casters} shadow-casting DirectionalLights (UE-LEVEL L-01 allows <= 1 key directional shadow caster)",
+            )
+        csl = float(lvl.get("max_contact_shadow_length", 0.0) or 0.0)
+        if csl > 0.001:
+            add_finding(
+                findings, "UE-ASSET-020", "MAJOR", "Level Lighting", pkg,
+                f"Level enables ContactShadowLength={csl} (UE-LEVEL L-03 requires 0 to avoid screen-space shadow striping)",
+            )
+        if lvl.get("skylight_captured_without_skydome"):
+            add_finding(
+                findings, "UE-ASSET-020", "CRITICAL", "Level Lighting", pkg,
+                "Level SkyLight uses SLS_CapturedScene without a sky dome (UE-LEVEL L-04: causes black ambient fallback)",
+            )
+        lfv_n = int(lvl.get("local_fog_volume_count", 0) or 0)
+        if lfv_n > 4:
+            add_finding(
+                findings, "UE-ASSET-020", "MAJOR", "Level Fog", pkg,
+                f"Level places {lfv_n} LocalFogVolumes (> 4 UE-LEVEL L-08 overlap budget)",
+            )
+        if int(lvl.get("lfv_zero_extinction_count", 0) or 0) > 0:
+            add_finding(
+                findings, "UE-ASSET-020", "MAJOR", "Level Fog", pkg,
+                "LocalFogVolume has zero radial or height extinction (UE-LEVEL L-07 requires non-zero gradient extinction)",
+            )
+        if int(lvl.get("lfv_playable_zone_overlap_count", 0) or 0) > 0:
+            add_finding(
+                findings, "UE-ASSET-020", "MAJOR", "Level Fog", pkg,
+                "LocalFogVolume overlaps playable combat surface Z >= -40cm (UE-LEVEL L-08 zero-camouflage zone violation)",
+            )
+        mb = float(lvl.get("post_process_motion_blur_amount", 0.0) or 0.0)
+        if mb > 0.001 and "cinematic" not in pkg.lower():
+            add_finding(
+                findings, "UE-ASSET-020", "MAJOR", "Level Lighting", pkg,
+                f"Level PostProcessVolume enables MotionBlurAmount={mb} (UE-RENDER §1 requires 0.0 for ACT clarity)",
+            )
+
+    # UE-ASSET-021: StateTree / AI Asset Integrity (MapleBot & MapleCombat)
+    for st in ir.get("state_trees", []) or []:
+        pkg = st.get("pkg", "")
+        if st.get("schema_missing"):
+            add_finding(findings, "UE-ASSET-021", "CRITICAL", "StateTree / AI", pkg, "StateTree asset has missing Schema")
+        if int(st.get("state_count", 0) or 0) == 0:
+            add_finding(findings, "UE-ASSET-021", "MAJOR", "StateTree / AI", pkg, "StateTree asset defines 0 states")
+        if "compiled_ok" in st and not st.get("compiled_ok", True):
+            add_finding(findings, "UE-ASSET-021", "CRITICAL", "StateTree / AI", pkg, "StateTree asset failed compilation / not ready to run")
+
+    # UE-ASSET-022: Maple DataAsset Family Integrity (MapleInput / MapleInventory / MapleFactions / MapleGAS)
+    for da in ir.get("data_assets", []) or []:
+        pkg = da.get("pkg", "")
+        if "maple_input" in da:
+            mi = da["maple_input"] or {}
+            if not mi.get("has_input_mapping_context", True):
+                add_finding(findings, "UE-ASSET-022", "CRITICAL", "Maple DataAsset", pkg, "MapleInputSetupDataAsset has null InputMappingContext")
+            if int(mi.get("null_handler_count", 0) or 0) > 0:
+                add_finding(findings, "UE-ASSET-022", "CRITICAL", "Maple DataAsset", pkg, f"MapleInputSetupDataAsset contains {mi['null_handler_count']} null InputHandler slot(s)")
+        if "maple_inventory" in da:
+            inv = da["maple_inventory"] or {}
+            if int(inv.get("fragments_count", 0) or 0) == 0:
+                add_finding(findings, "UE-ASSET-022", "MAJOR", "Maple DataAsset", pkg, "MapleInventoryItemDataAsset defines 0 UMapleInventoryItemFragments")
+            if int(inv.get("null_fragment_count", 0) or 0) > 0:
+                add_finding(findings, "UE-ASSET-022", "CRITICAL", "Maple DataAsset", pkg, f"MapleInventoryItemDataAsset contains {inv['null_fragment_count']} null Fragment entry(ies)")
+        if "maple_faction" in da:
+            fac = da["maple_faction"] or {}
+            if not fac.get("faction_tag_valid", True):
+                add_finding(findings, "UE-ASSET-022", "CRITICAL", "Maple DataAsset", pkg, "NinjaFactionDataAsset has empty/invalid FactionTag")
+        if "maple_gas" in da:
+            gas = da["maple_gas"] or {}
+            if int(gas.get("null_ability_count", 0) or 0) > 0:
+                add_finding(findings, "UE-ASSET-022", "CRITICAL", "Maple DataAsset", pkg, f"MapleGASDataAsset contains {gas['null_ability_count']} null GameplayAbility class entry(ies)")
 
     # UE-ASSET-014: Audio & Orphan Assets
     for aud in ir.get("audio", []) or []:
@@ -504,7 +664,7 @@ def evaluate_asset_ir(
     qg = collections.Counter(f["severity"] for f in findings)
     by_rule = collections.Counter(f["rule_id"] for f in findings)
     return {
-        "schema_version": "6.0.0",
+        "schema_version": "6.1.0",
         "content_root": ir.get("content_root", ""),
         "quality_gate": {sev: qg.get(sev, 0) for sev in ("BLOCKER", "CRITICAL", "MAJOR", "MINOR")},
         "by_rule": dict(sorted(by_rule.items())),
@@ -513,7 +673,7 @@ def evaluate_asset_ir(
 
 
 def run_self_test(samples_dir: Optional[pathlib.Path] = None) -> int:
-    """Verify all materialized JSON IR golden fixtures under samples/14_AssetIR_BlueprintsAndAnimBP/."""
+    """Verify all materialized JSON IR + Stage-1 raw .t3d parser golden fixtures in manifest.json."""
     base_dir = samples_dir or (pathlib.Path(__file__).resolve().parent / "samples")
     manifest_path = base_dir / "manifest.json"
     if not manifest_path.is_file():
@@ -522,6 +682,7 @@ def run_self_test(samples_dir: Optional[pathlib.Path] = None) -> int:
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     asset_cases = manifest.get("asset_ir_cases", [])
+    t3d_cases = manifest.get("t3d_parser_cases", [])
     if not asset_cases:
         print("ERROR: No asset_ir_cases defined in manifest.json", file=sys.stderr)
         return 1
@@ -550,6 +711,29 @@ def run_self_test(samples_dir: Optional[pathlib.Path] = None) -> int:
             unexpected = [rid for rid in actual_by_rule if rid not in expected_rules]
             ok = (not missing) and (not unexpected)
             detail = f"rules={actual_by_rule}" if ok else f"missing={missing} unexpected={unexpected} got={actual_by_rule}"
+        probes.append((name, ok, detail))
+
+    # Stage 1 raw .t3d -> JSON IR parser golden probes (end-to-end zero-UE verification)
+    for tc in t3d_cases:
+        name = tc["name"]
+        parser_kind = tc["parser"]
+        t3d_text = (base_dir / tc["t3d_file"]).read_text(encoding="utf-8")
+        if parser_kind == "blueprint":
+            parsed = decode_blueprint_graph_t3d(t3d_text)
+        elif parser_kind == "anim_blueprint":
+            parsed = decode_anim_blueprint_t3d(t3d_text)
+        elif parser_kind == "material":
+            parsed = decode_material_t3d(t3d_text)
+        else:
+            probes.append((name, False, f"Unknown parser kind: {parser_kind}"))
+            continue
+        mismatches = []
+        for k, expected_val in (tc.get("expected_fields") or {}).items():
+            got_val = parsed.get(k)
+            if got_val != expected_val:
+                mismatches.append(f"{k}(got={got_val!r}!=exp={expected_val!r})")
+        ok = len(mismatches) == 0
+        detail = f"parsed={ {k: parsed.get(k) for k in (tc.get('expected_fields') or {})} }" if ok else f"mismatches={mismatches}"
         probes.append((name, ok, detail))
 
     passed = sum(1 for _, ok, _ in probes if ok)

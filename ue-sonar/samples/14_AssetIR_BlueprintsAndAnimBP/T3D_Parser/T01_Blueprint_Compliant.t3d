@@ -1,0 +1,11 @@
+Begin Object Class=/Script/UMGEditor.WidgetBlueprint Name="WBP_CleanModal"
+   Begin Object Class=/Script/CommonUI.CommonButtonBase Name="ConfirmButton"
+   End Object
+   Begin Object Name="EventGraph"
+      Begin Object Class=/Script/BlueprintGraph.K2Node_Event Name="K2Node_Event_0"
+         EventReference=(MemberParent="/Script/CoreUObject.Class'/Script/Engine.Actor'",MemberName="ReceiveTick")
+         EnabledState=Disabled
+         CustomProperties Pin (PinName="then")
+      End Object
+   End Object
+End Object

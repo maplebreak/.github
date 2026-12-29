@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/maplebreak/.github/ue-sonar/schema/asset_ir.schema.json",
-  "title": "UE5 Multi-Asset + Blueprint/AnimBP Graph IR (v6.0)",
+  "title": "UE5 Multi-Asset + Blueprint/AnimBP/Material/Level/StateTree Graph IR (v6.1)",
   "description": "Read-only, git-diffable JSON Intermediate Representation exported by Stage 1 ue_asset_ir_export.py and consumed by Stage 2 ue_asset_sonar_scan.py.",
   "type": "object",
   "required": [
@@ -119,13 +119,95 @@
         }
       }
     },
-    "materials": { "type": "array" },
+    "materials": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pkg": { "type": "string" },
+          "kind": { "type": "string" },
+          "material_domain": { "type": "string" },
+          "blend_mode": { "type": "string" },
+          "two_sided": { "type": "boolean" },
+          "used_with_skeletal_mesh": { "type": "boolean" },
+          "used_with_instanced_static_meshes": { "type": "boolean" },
+          "static_switch_count": { "type": "integer" },
+          "texture_sampler_count": { "type": "integer" },
+          "custom_hlsl_node_count": { "type": "integer" },
+          "max_custom_hlsl_lines": { "type": "integer" },
+          "parent_missing": { "type": "boolean" },
+          "broken_deps": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
     "vfx": { "type": "array" },
     "textures": { "type": "array" },
-    "anim_montages": { "type": "array" },
+    "anim_montages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pkg": { "type": "string" },
+          "play_length": { "type": "number" },
+          "skeleton_missing": { "type": "boolean" },
+          "blend_out_trigger_time": { "type": "number" },
+          "has_root_motion_sequences": { "type": "boolean" },
+          "meta_data_classes": { "type": "array", "items": { "type": "string" } },
+          "motion_profile_segments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "section_name": { "type": "string" },
+                "start_time": { "type": "number" },
+                "duration": { "type": "number" },
+                "override_horizontal": { "type": "boolean" },
+                "horizontal_speed": { "type": "number" },
+                "vertical_mode": { "type": "string" },
+                "vertical_speed": { "type": "number" },
+                "suspend_gravity": { "type": "boolean" },
+                "slide_on_landing": { "type": "boolean" }
+              }
+            }
+          },
+          "notifies": { "type": "array" }
+        }
+      }
+    },
     "anim_sequences": { "type": "array" },
     "data_tables": { "type": "array" },
     "data_assets": { "type": "array" },
+    "state_trees": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pkg": { "type": "string" },
+          "schema_class": { "type": "string" },
+          "schema_missing": { "type": "boolean" },
+          "state_count": { "type": "integer" },
+          "evaluator_count": { "type": "integer" },
+          "compiled_ok": { "type": "boolean" },
+          "broken_deps": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "levels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pkg": { "type": "string" },
+          "directional_shadow_caster_count": { "type": "integer" },
+          "max_contact_shadow_length": { "type": "number" },
+          "skylight_captured_without_skydome": { "type": "boolean" },
+          "local_fog_volume_count": { "type": "integer" },
+          "lfv_zero_extinction_count": { "type": "integer" },
+          "lfv_playable_zone_overlap_count": { "type": "integer" },
+          "post_process_motion_blur_amount": { "type": "number" }
+        }
+      }
+    },
     "audio": { "type": "array" },
     "cook_graph": { "type": "object" }
   }

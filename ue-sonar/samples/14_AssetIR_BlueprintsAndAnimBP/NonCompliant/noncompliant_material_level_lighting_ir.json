@@ -1,0 +1,44 @@
+{
+  "schema_version": "6.1.0",
+  "content_root": "/Game/BadRenderLevel",
+  "redirectors": [],
+  "blueprints": [],
+  "anim_layer_interfaces": [],
+  "anim_blueprints": [],
+  "materials": [
+    {
+      "pkg": "/Game/BadRenderLevel/Characters/Materials/M_BadHeroUber",
+      "kind": "Material",
+      "material_domain": "MD_SURFACE",
+      "blend_mode": "BLEND_OPAQUE",
+      "two_sided": false,
+      "used_with_skeletal_mesh": false,
+      "static_switch_count": 10,
+      "texture_sampler_count": 11,
+      "custom_hlsl_node_count": 1,
+      "max_custom_hlsl_lines": 18,
+      "broken_deps": []
+    }
+  ],
+  "vfx": [],
+  "textures": [],
+  "anim_montages": [],
+  "anim_sequences": [],
+  "data_tables": [],
+  "data_assets": [],
+  "state_trees": [],
+  "levels": [
+    {
+      "pkg": "/Game/BadRenderLevel/Maps/Arena_BadLighting",
+      "directional_shadow_caster_count": 2,
+      "max_contact_shadow_length": 0.08,
+      "skylight_captured_without_skydome": true,
+      "local_fog_volume_count": 6,
+      "lfv_zero_extinction_count": 1,
+      "lfv_playable_zone_overlap_count": 1,
+      "post_process_motion_blur_amount": 0.5
+    }
+  ],
+  "audio": [],
+  "cook_graph": { "existing_packages": [], "ini_refs": [], "gameplay_cue_paths": [], "zero_referencer_assets": [] }
+}

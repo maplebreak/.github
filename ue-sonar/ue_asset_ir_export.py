@@ -1,24 +1,26 @@
-"""Stage 1: Read-only UE5 Multi-Asset + Blueprint/AnimBP Graph IR Decoder (v6.0 — Zero rule logic).
+"""Stage 1: Read-only UE5 Multi-Asset + Blueprint/AnimBP/Material/Level/StateTree Graph IR Decoder (v6.1 — Zero rule logic).
 
 Decodes binary UE5 .uasset/.umap/Config assets into a clean, human-readable,
-git-diffable JSON Intermediate Representation (`asset_ir.json`, schema v6.0.0) covering:
+git-diffable JSON Intermediate Representation (`asset_ir.json`, schema v6.1.0) covering:
   - Blueprints (Actor, Component, GameplayAbility, GameplayEffect, GameplayCue, AnimNotify, WidgetBlueprint)
-    WITH deep T3D Graph IR (active ReceiveTick, K2Node calls, concrete Character casts, blocking loads,
-    PlayAnimMontage calls, SetInputMode calls, raw UButton vs CommonButtonBase usage)
+    WITH deep T3D Graph IR (delegated to pure-Python `ue_t3d_ir_parser.py`)
   - AnimLayerInterfaces (ALI_*) & AnimBlueprints (HostMain / LinkedLayer / Standalone / Template)
     WITH deep AnimGraph T3D IR (ImplementedInterfaces, LinkedAnimLayer nodes, Inertialization, DefaultSlot,
     PropertyAccess, StateMachine, active BlueprintUpdateAnimation logic, AnimNode C++ bind functions,
     TargetSkeleton + CompatibleSkeletons, MultiThreadedAnimationUpdate, WarnAboutBlueprintUsage)
-  - Materials & MaterialInstances & MaterialFunctions
+  - Materials & MaterialInstances (WITH Material Graph T3D static switch / sampler / Custom HLSL metrics)
   - VFX (NiagaraSystem, ParticleSystem, data-driven *VFX*DataAsset)
   - Textures (Dimensions, Po2, sRGB, Streaming, Compression, LODGroup, MipGen)
-  - AnimMontages & AnimSequences + embedded AnimNotify / AnimNotifyState + UAnimMetaData
-  - DataTables (RowStruct, RowCount) & DataAssets (StateTree, CAS, IMC, Definitions)
+  - AnimMontages & AnimSequences + embedded AnimNotify / AnimNotifyState + deep UAnimMetaData
+    (including MotionProfile segment fields & composite root-motion detection)
+  - DataTables (RowStruct, RowCount), StateTrees (schema/state/evaluator/compile status) & Maple DataAssets
+    (MapleInputSetup / MapleInventoryItem / NinjaFaction / MapleGAS introspection)
+  - Levels (optional ASSET_IR_DECODE_LEVELS=1: Lyra L-01..L-08 lighting, ContactShadow, LocalFogVolume, MotionBlur)
   - Audio (SoundWave / SoundCue / MetaSoundSource)
   - Cook & AssetRegistry Reference Graph (Redirectors, MapsToCook, INI refs, Zero-Ref packages)
 
 Rule evaluation is strictly decoupled into Stage 2 (`ue_asset_sonar_scan.py`),
-enabling 0.1s pure-Python JSON positive/negative/exempt self-testing with zero UE Editor dependency.
+enabling 0.1s pure-Python JSON + raw T3D positive/negative/exempt self-testing with zero UE Editor dependency.
 
 Usage:
   UnrealEditor-Cmd.exe <Project>.uproject -ExecutePythonScript=<ABS_PATH> -unattended -NullRHI -NoSound -NoSplash -NoP4
@@ -27,6 +29,7 @@ Env vars:
   AUDIT_CONTENT_ROOT=/Game           (default: /Game; excludes Developers/Collections/Python)
   ASSET_IR_OUT=<path/asset_ir.json>  (required output path)
   ASSET_IR_DECODE_GRAPHS=1           (default: 1; set 0 to skip T3D graph decode for ultra-fast metadata only)
+  ASSET_IR_DECODE_LEVELS=0           (default: 0; set 1 to inspect MapsToCook lighting & LocalFogVolume actors)
 """
 from __future__ import annotations
 
@@ -34,8 +37,19 @@ import collections
 import json
 import os
 import re
+import sys
 import tempfile
 import unreal as ue
+
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
+from ue_t3d_ir_parser import (
+    decode_anim_blueprint_t3d,
+    decode_blueprint_graph_t3d,
+    decode_material_t3d,
+)
 
 EAL = ue.EditorAssetLibrary
 AL = ue.AnimationLibrary
@@ -122,131 +136,112 @@ def export_asset_t3d_text(obj, tmp_dir: str, safe_name: str) -> str:
         return ""
 
 
-def _extract_k2node_blocks(t3d: str, event_name: str) -> list[str]:
-    """Extract Begin Object ... End Object blocks matching a K2Node_Event MemberName."""
-    blocks = []
-    # Find K2Node_Event definition bodies containing MemberName="<event_name>"
-    for m in re.finditer(r'Begin Object Name="K2Node_Event_\d+"[^\n]*\n(.*?)End Object', t3d, re.S):
-        body = m.group(1)
-        if f'MemberName="{event_name}"' in body:
-            blocks.append(body)
-    return blocks
+def decode_montage_motion_metadata(am) -> tuple[list[str], list[dict], bool]:
+    """Read-only extraction of UAnimMetaData classes, MotionProfile segments & composite root-motion flag."""
+    meta_classes: list[str] = []
+    segments_out: list[dict] = []
+    metas = (am.get_meta_data() or []) if hasattr(am, "get_meta_data") else []
+    for meta in metas:
+        if not meta:
+            continue
+        cls_name = meta.get_class().get_name()
+        meta_classes.append(cls_name)
+        if "MotionProfile" in cls_name or "Motion" in cls_name:
+            raw_segs = list(safe_prop(meta, "segments", []) or [])
+            for seg in raw_segs:
+                segments_out.append({
+                    "section_name": str(safe_prop(seg, "section_name", "None") or "None"),
+                    "start_time": round(float(safe_prop(seg, "start_time", 0.0) or 0.0), 4),
+                    "duration": round(float(safe_prop(seg, "duration", 0.0) or 0.0), 4),
+                    "override_horizontal": bool(safe_prop(seg, "override_horizontal", safe_prop(seg, "b_override_horizontal", True))),
+                    "horizontal_speed": round(float(safe_prop(seg, "horizontal_speed", 0.0) or 0.0), 2),
+                    "vertical_mode": safe_enum(safe_prop(seg, "vertical_mode", "")),
+                    "vertical_speed": round(float(safe_prop(seg, "vertical_speed", 0.0) or 0.0), 2),
+                    "suspend_gravity": bool(safe_prop(seg, "suspend_gravity", safe_prop(seg, "b_suspend_gravity", False))),
+                    "slide_on_landing": bool(safe_prop(seg, "slide_on_landing", safe_prop(seg, "b_slide_on_landing", False))),
+                })
+
+    has_rm_seq = False
+    try:
+        tracks = list(safe_prop(am, "slot_anim_tracks", []) or [])
+        for tr in tracks:
+            anim_track = safe_prop(tr, "anim_track", None)
+            segs = list(safe_prop(anim_track, "anim_segments", []) or []) if anim_track is not None else []
+            for seg in segs:
+                anim_ref = safe_prop(seg, "anim_reference", None)
+                if anim_ref is not None and bool(safe_prop(anim_ref, "enable_root_motion", False)):
+                    has_rm_seq = True
+                    break
+            if has_rm_seq:
+                break
+    except Exception:
+        pass
+    return meta_classes, segments_out, has_rm_seq
 
 
-def _is_k2_event_active(event_body: str) -> bool:
-    if "EnabledState=Disabled" in event_body:
-        return False
-    # Event is active if its exec output pin ("then") is LinkedTo something
-    return bool(re.search(r'PinName="then"[^\n]*LinkedTo=\([^\)]+\)', event_body))
+def decode_level_lighting_and_fog(map_pkg: str) -> dict | None:
+    """Optional read-only inspection of a map's lighting & LocalFogVolume hygiene (UE-LEVEL L-01..L-08)."""
+    try:
+        subsys = ue.get_editor_subsystem(ue.LevelEditorSubsystem)
+        if not subsys or not subsys.load_level(map_pkg):
+            return None
+        actor_subsys = ue.get_editor_subsystem(ue.EditorActorSubsystem)
+        actors = list(actor_subsys.get_all_level_actors() or []) if actor_subsys else []
+    except Exception:
+        return None
 
+    dir_shadow_casters = 0
+    max_contact_shadow = 0.0
+    has_skydome = False
+    skylight_captured = False
+    lfv_count = 0
+    lfv_zero_ext = 0
+    lfv_playable_overlap = 0
+    max_motion_blur = 0.0
 
-def decode_blueprint_graph_t3d(t3d: str) -> dict:
-    """Parse read-only T3D Blueprint text into structured Blueprint Graph IR."""
-    if not t3d:
-        return {"decoded": False}
-
-    tick_blocks = _extract_k2node_blocks(t3d, "ReceiveTick")
-    active_tick = any(_is_k2_event_active(b) for b in tick_blocks)
-
-    called_funcs = sorted(set(re.findall(r'FunctionReference=\([^\)]*MemberName="([^"]+)"', t3d)))
-    event_nodes = len(re.findall(r'Begin Object Class=/Script/BlueprintGraph\.K2Node_', t3d))
-
-    # Dynamic casts to concrete Character subclasses (excluding base engine Character)
-    cast_targets = []
-    for m in re.finditer(r'TargetType="[^"]*\'([^\']+)\'"', t3d):
-        tgt = m.group(1)
-        short = tgt.split(".")[-1]
-        if ("Character" in short) and short not in ("Character", "ACharacter") and short not in cast_targets:
-            cast_targets.append(short)
-
-    calls_get_all = any(fn in called_funcs for fn in ("GetAllActorsOfClass", "GetAllActorsWithInterface", "GetAllActorsWithTag"))
-    calls_load_blocking = any(fn in called_funcs for fn in ("LoadAsset_Blocking", "LoadClassAsset_Blocking", "TryLoad"))
-    calls_play_montage = any(fn in called_funcs for fn in ("PlayAnimMontage", "Montage_Play"))
-    calls_set_input_mode = any(fn in called_funcs for fn in ("SetInputMode_UIOnly", "SetInputMode_UIOnlyEx", "SetInputMode_GameOnly", "SetInputMode_GameAndUI", "SetInputMode_GameAndUIEx"))
-    calls_delay_in_tick = active_tick and ("Delay" in called_funcs or "RetriggerableDelay" in called_funcs)
-
-    raw_umg_buttons = len(re.findall(r"Begin Object Class=/Script/UMG\.Button\b", t3d))
-    common_buttons = len(re.findall(r"CommonButtonBase|[A-Za-z_]\w*CommonButton", t3d))
-
-    return {
-        "decoded": True,
-        "active_event_tick": active_tick,
-        "event_graph_node_count": event_nodes,
-        "calls_get_all_actors": calls_get_all,
-        "calls_load_asset_blocking": calls_load_blocking,
-        "calls_play_anim_montage": calls_play_montage,
-        "calls_set_input_mode": calls_set_input_mode,
-        "calls_delay_in_tick": calls_delay_in_tick,
-        "casts_to_concrete_character": cast_targets,
-        "raw_umg_button_count": raw_umg_buttons,
-        "common_button_count": common_buttons,
-        "called_functions": called_funcs[:40],
-    }
-
-
-def decode_anim_blueprint_t3d(t3d: str) -> dict:
-    """Parse read-only T3D AnimBlueprint text into structured AnimGraph + Linked Layer IR."""
-    if not t3d:
-        return {"decoded": False}
-
-    anim_graphs = sorted(set(re.findall(r'Begin Object Class=/Script/AnimGraph\.AnimationGraph Name="([^"]+)"', t3d)))
-    layer_graphs = [g for g in anim_graphs if g != "AnimGraph"]
-    linked_layer_names = sorted(set(re.findall(r'Layer="([^"]+)"', t3d)))
-
-    has_default_slot = bool(re.search(r"AnimGraphNode_Slot\b", t3d))
-    has_inertialization = bool(re.search(r"AnimGraphNode_Inertialization\b|AnimGraphNode_DeadBlending\b", t3d))
-    has_linked_node = bool(re.search(r"AnimGraphNode_LinkedAnimLayer\b|AnimGraphNode_LinkedAnimGraph\b", t3d))
-    has_prop_access = bool(re.search(r"AnimBlueprintExtension_PropertyAccess\b", t3d))
-    has_state_machine = bool(re.search(r"AnimGraphNode_StateMachine\b", t3d))
-
-    # Inspect BlueprintUpdateAnimation event activity
-    update_blocks = _extract_k2node_blocks(t3d, "BlueprintUpdateAnimation")
-    active_bp_update = any(_is_k2_event_active(b) for b in update_blocks)
-
-    # Extract user EventGraph section only (exclude compiler-generated EvaluateGraphExposedInputs_*)
-    ev_graph_match = re.search(r'Begin Object Name="EventGraph"[^\n]*\n(.*?)\n   End Object', t3d, re.S)
-    ev_txt = ev_graph_match.group(1) if ev_graph_match else ""
-    ev_k2_nodes = len(re.findall(r'Begin Object Name="K2Node_(?!Event_)', ev_txt))
-
-    ev_funcs = sorted(set(re.findall(r'FunctionReference=\([^\)]*MemberName="([^"]+)"', ev_txt)))
-    anim_node_funcs = sorted(
-        set(
-            re.findall(
-                r'MemberName="((?:OnBecomeRelevant|OnUpdate|OnInitialUpdate)[A-Za-z0-9_]+)"',
-                t3d,
-            )
-        )
-    )
-
-    cast_targets = []
-    for m in re.finditer(r'TargetType="[^"]*\'([^\']+)\'"', ev_txt):
-        short = m.group(1).split(".")[-1]
-        if ("Character" in short) and short not in ("Character", "ACharacter") and short not in cast_targets:
-            cast_targets.append(short)
-
-    ifaces = []
-    for m in re.finditer(r'ImplementedInterfaces\([^)]*\)=\([^\n]*Interface="[^\"]*\'([^\']+)\'"', t3d):
-        pkg = m.group(1).split(".")[0]
-        if pkg not in ifaces:
-            ifaces.append(pkg)
+    for act in actors:
+        if not act:
+            continue
+        cname = act.get_class().get_name()
+        if "SkySphere" in cname or "SkyAtmosphere" in cname or "SkyDome" in act.get_name():
+            has_skydome = True
+        if cname == "DirectionalLight":
+            lc = act.get_component_by_class(ue.DirectionalLightComponent)
+            if lc is not None:
+                if bool(safe_prop(lc, "cast_shadows", False)):
+                    dir_shadow_casters += 1
+                csl = float(safe_prop(lc, "contact_shadow_length", 0.0) or 0.0)
+                max_contact_shadow = max(max_contact_shadow, csl)
+        elif cname == "SkyLight":
+            sc = act.get_component_by_class(ue.SkyLightComponent)
+            if sc is not None and "CAPTURED_SCENE" in safe_enum(safe_prop(sc, "source_type", "")).upper():
+                skylight_captured = True
+        elif cname == "LocalFogVolume":
+            lfv_count += 1
+            fc = act.get_component_by_class(ue.LocalFogVolumeComponent)
+            if fc is not None:
+                rad_ext = float(safe_prop(fc, "radial_fog_extinction", 0.0) or 0.0)
+                h_ext = float(safe_prop(fc, "height_fog_extinction", 0.0) or 0.0)
+                if rad_ext <= 1e-6 or h_ext <= 1e-6:
+                    lfv_zero_ext += 1
+            loc = act.get_actor_location()
+            if loc and float(loc.z) >= -40.0:
+                lfv_playable_overlap += 1
+        elif cname == "PostProcessVolume":
+            settings = safe_prop(act, "settings", None)
+            if settings is not None and bool(safe_prop(settings, "override_motion_blur_amount", False)):
+                mb = float(safe_prop(settings, "motion_blur_amount", 0.0) or 0.0)
+                max_motion_blur = max(max_motion_blur, mb)
 
     return {
-        "decoded": True,
-        "anim_graphs": anim_graphs,
-        "implemented_layer_graphs": layer_graphs,
-        "linked_layer_names": linked_layer_names,
-        "implemented_interfaces_t3d": ifaces,
-        "has_default_slot": has_default_slot,
-        "has_inertialization": has_inertialization,
-        "has_linked_anim_layer_node": has_linked_node,
-        "has_property_access": has_prop_access,
-        "has_state_machine": has_state_machine,
-        "active_bp_update_animation": active_bp_update,
-        "bp_update_node_count": ev_k2_nodes,
-        "calls_get_all_actors": any(fn in ev_funcs for fn in ("GetAllActorsOfClass", "GetAllActorsWithInterface")),
-        "calls_load_asset_blocking": any(fn in ev_funcs for fn in ("LoadAsset_Blocking", "LoadClassAsset_Blocking")),
-        "casts_to_concrete_character": cast_targets,
-        "anim_node_functions": anim_node_funcs[:32],
+        "pkg": map_pkg,
+        "directional_shadow_caster_count": dir_shadow_casters,
+        "max_contact_shadow_length": round(max_contact_shadow, 4),
+        "skylight_captured_without_skydome": bool(skylight_captured and not has_skydome),
+        "local_fog_volume_count": lfv_count,
+        "lfv_zero_extinction_count": lfv_zero_ext,
+        "lfv_playable_zone_overlap_count": lfv_playable_overlap,
+        "post_process_motion_blur_amount": round(max_motion_blur, 4),
     }
 
 
@@ -328,6 +323,7 @@ def main() -> None:
     content_root = os.environ.get("AUDIT_CONTENT_ROOT", "/Game").rstrip("/") or "/Game"
     out_path = os.environ.get("ASSET_IR_OUT", "")
     decode_graphs = os.environ.get("ASSET_IR_DECODE_GRAPHS", "1") != "0"
+    decode_levels = os.environ.get("ASSET_IR_DECODE_LEVELS", "0") == "1"
     proj_dir = ue.Paths.project_dir()
 
     ar = ue.AssetRegistryHelpers.get_asset_registry()
@@ -349,7 +345,7 @@ def main() -> None:
     class_counts = collections.Counter(str(a.asset_class_path.asset_name) for a in all_assets)
 
     ir = {
-        "schema_version": "6.0.0",
+        "schema_version": "6.1.0",
         "content_root": content_root,
         "total_registry_entries": len(all_assets),
         "class_distribution": dict(class_counts.most_common()),
@@ -364,6 +360,8 @@ def main() -> None:
         "anim_sequences": [],
         "data_tables": [],
         "data_assets": [],
+        "state_trees": [],
+        "levels": [],
         "audio": [],
         "cook_graph": parse_config_cook_graph(proj_dir),
     }
@@ -601,6 +599,8 @@ def main() -> None:
             if cls == "Material":
                 deps, broken = collect_broken_deps(ar, a.package_name, content_root, all_pkg_set, ref_opts)
                 mat = EAL.load_asset(pkg)
+                mat_t3d = export_asset_t3d_text(mat, tmp_dir, f"mat_{idx}") if (decode_graphs and mat is not None) else ""
+                mat_graph = decode_material_t3d(mat_t3d)
                 ir["materials"].append({
                     "pkg": pkg,
                     "kind": "Material",
@@ -609,6 +609,11 @@ def main() -> None:
                     "shading_model": safe_enum(safe_prop(mat, "shading_model", "")) if mat else "",
                     "two_sided": bool(safe_prop(mat, "two_sided", False)) if mat else False,
                     "used_with_skeletal_mesh": bool(safe_prop(mat, "used_with_skeletal_mesh", False)) if mat else False,
+                    "used_with_instanced_static_meshes": bool(safe_prop(mat, "used_with_instanced_static_meshes", False)) if mat else False,
+                    "static_switch_count": int(mat_graph.get("static_switch_count", 0)) if mat_graph.get("decoded") else 0,
+                    "texture_sampler_count": int(mat_graph.get("texture_sampler_count", 0)) if mat_graph.get("decoded") else 0,
+                    "custom_hlsl_node_count": int(mat_graph.get("custom_hlsl_node_count", 0)) if mat_graph.get("decoded") else 0,
+                    "max_custom_hlsl_lines": int(mat_graph.get("max_custom_hlsl_lines", 0)) if mat_graph.get("decoded") else 0,
                     "broken_deps": broken,
                 })
                 continue
@@ -688,7 +693,7 @@ def main() -> None:
                 am = EAL.load_asset(pkg)
                 if am is not None:
                     skel = am.get_skeleton() if hasattr(am, "get_skeleton") else safe_prop(am, "skeleton", None)
-                    meta_classes = [m.get_class().get_name() for m in (am.get_meta_data() or []) if m] if hasattr(am, "get_meta_data") else []
+                    meta_classes, motion_segs, has_rm_seq = decode_montage_motion_metadata(am)
                     ir["anim_montages"].append({
                         "pkg": pkg,
                         "play_length": round(float(am.get_play_length()), 4),
@@ -696,7 +701,9 @@ def main() -> None:
                         "skeleton_missing": skel is None,
                         "enable_auto_blend_out": bool(safe_prop(am, "enable_auto_blend_out", True)),
                         "blend_out_trigger_time": round(float(safe_prop(am, "blend_out_trigger_time", -1.0) or -1.0), 4),
+                        "has_root_motion_sequences": has_rm_seq,
                         "meta_data_classes": meta_classes,
+                        "motion_profile_segments": motion_segs,
                         "notifies": decode_notifies(am),
                     })
                 continue
@@ -743,14 +750,75 @@ def main() -> None:
                 })
                 continue
 
-            if "DataAsset" in cls or cls in ("StateTree", "ContextualAnimSceneAsset", "InputMappingContext", "InputAction"):
+            if cls == "StateTree":
                 deps, broken = collect_broken_deps(ar, a.package_name, content_root, all_pkg_set, ref_opts)
+                st = EAL.load_asset(pkg)
+                schema_obj = safe_prop(st, "schema", None) if st else None
+                ed_data = safe_prop(st, "editor_data", None) if st else None
+                sub_trees = list(safe_prop(ed_data, "sub_trees", []) or []) if ed_data else []
+                evaluators = list(safe_prop(ed_data, "evaluators", []) or []) if ed_data else []
+                compiled_ok = bool(st.is_ready_to_run()) if (st is not None and hasattr(st, "is_ready_to_run")) else True
+                ir["state_trees"].append({
+                    "pkg": pkg,
+                    "schema_class": schema_obj.get_class().get_name() if schema_obj is not None else "",
+                    "schema_missing": schema_obj is None,
+                    "state_count": len(sub_trees),
+                    "evaluator_count": len(evaluators),
+                    "compiled_ok": compiled_ok,
+                    "broken_deps": broken,
+                })
                 ir["data_assets"].append({
                     "pkg": pkg,
                     "kind": cls,
                     "dependencies_count": len(deps),
                     "broken_deps": broken,
                 })
+                continue
+
+            if "DataAsset" in cls or cls in ("ContextualAnimSceneAsset", "InputMappingContext", "InputAction"):
+                deps, broken = collect_broken_deps(ar, a.package_name, content_root, all_pkg_set, ref_opts)
+                da_rec = {
+                    "pkg": pkg,
+                    "kind": cls,
+                    "dependencies_count": len(deps),
+                    "broken_deps": broken,
+                }
+                if any(k in cls for k in ("MapleInputSetup", "MapleInventoryItem", "FactionDataAsset", "MapleGASDataAsset")):
+                    da_obj = EAL.load_asset(pkg)
+                    if da_obj is not None:
+                        if "MapleInputSetup" in cls:
+                            imc = safe_prop(da_obj, "input_mapping_context", None)
+                            handlers = list(safe_prop(da_obj, "input_handlers", []) or [])
+                            da_rec["maple_input"] = {
+                                "has_input_mapping_context": imc is not None,
+                                "handlers_count": len(handlers),
+                                "null_handler_count": sum(1 for h in handlers if h is None),
+                            }
+                        elif "MapleInventoryItem" in cls:
+                            frags = list(safe_prop(da_obj, "fragments", []) or [])
+                            da_rec["maple_inventory"] = {
+                                "fragments_count": len(frags),
+                                "null_fragment_count": sum(1 for f in frags if f is None),
+                            }
+                        elif "FactionDataAsset" in cls:
+                            ftag = safe_prop(da_obj, "faction_tag", None)
+                            tag_str = str(ftag.export_text()) if (ftag is not None and hasattr(ftag, "export_text")) else str(ftag or "")
+                            da_rec["maple_faction"] = {
+                                "faction_tag_valid": bool(tag_str and "None" not in tag_str and tag_str != "()"),
+                            }
+                        elif "MapleGASDataAsset" in cls:
+                            abs_list = list(safe_prop(da_obj, "abilities", []) or [])
+                            null_ab = 0
+                            for ab in abs_list:
+                                if ab is None:
+                                    null_ab += 1
+                                elif safe_prop(ab, "gameplay_ability_class", None) is None:
+                                    null_ab += 1
+                            da_rec["maple_gas"] = {
+                                "abilities_count": len(abs_list),
+                                "null_ability_count": null_ab,
+                            }
+                ir["data_assets"].append(da_rec)
                 continue
 
             # 8. Audio
@@ -771,17 +839,24 @@ def main() -> None:
                         "broken_deps": broken,
                     })
 
+    if decode_levels:
+        for m_pkg in ir["cook_graph"].get("maps_to_cook", []):
+            lvl_rec = decode_level_lighting_and_fog(m_pkg)
+            if lvl_rec is not None:
+                ir["levels"].append(lvl_rec)
+
     if not out_path:
         raise RuntimeError("ASSET_IR_OUT env var is required")
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as fh:
         json.dump(ir, fh, ensure_ascii=False, indent=2)
     ue.log(
-        f"[AssetIR v6.0] Exported {out_path}: "
+        f"[AssetIR v6.1] Exported {out_path}: "
         f"bp={len(ir['blueprints'])} ali={len(ir['anim_layer_interfaces'])} abp={len(ir['anim_blueprints'])} "
         f"mat={len(ir['materials'])} vfx={len(ir['vfx'])} tex={len(ir['textures'])} "
         f"am={len(ir['anim_montages'])} seq={len(ir['anim_sequences'])} dt={len(ir['data_tables'])} "
-        f"da={len(ir['data_assets'])} aud={len(ir['audio'])} redir={len(ir['redirectors'])}"
+        f"da={len(ir['data_assets'])} st={len(ir['state_trees'])} lvl={len(ir['levels'])} "
+        f"aud={len(ir['audio'])} redir={len(ir['redirectors'])}"
     )
 
 

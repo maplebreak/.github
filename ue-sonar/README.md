@@ -1,22 +1,22 @@
-# UE5 Sonar v6.0 — C++ x Lyra x Maple + Blueprint/AnimBP Asset IR Governance Suite
+# UE5 Sonar v6.1 — C++ x Lyra x All 7 Maple Plugins + Deep Asset/Graph IR Suite
 
-Project-agnostic static analysis and two-stage Multi-Asset / Blueprint / AnimBlueprint IR governance kit (zero UE Editor dependency for rule evaluation & Cloud CI).
+Project-agnostic static analysis and two-stage Multi-Asset / Blueprint / AnimBlueprint / Material / Level / StateTree IR governance kit (zero UE Editor dependency for rule evaluation, Stage-1 T3D parser self-tests & Cloud CI).
 
-## Architecture (Two-Stage IR + 14-Category Materialized Golden Samples)
+## Architecture (Two-Stage IR + 19-Category Materialized Golden Samples)
 
 ```text
-  [C++ Source/ & Plugins/] ──► ue_sonar_code_scan.py (61 rules, 13 categories, <2s)
+  [C++ Source/ & Plugins/] ──► ue_sonar_code_scan.py (76 rules, 18 categories, <2s)
                                         │
                                   code_scan.json
                                         │
-  [Binary .uasset/.umap] ──► Stage 1: ue_asset_ir_export.py (Read-only UE5 T3D->JSON IR)
+  [Binary .uasset/.umap] ──► Stage 1: ue_asset_ir_export.py (+ pure-Python ue_t3d_ir_parser.py)
                                         │
-                                  asset_ir.json (schema v6.0.0)
+                                  asset_ir.json (schema v6.1.0)
                                         ▼
-                             Stage 2: ue_asset_sonar_scan.py (18 UE-ASSET-* rules, 0.1s)
+                             Stage 2: ue_asset_sonar_scan.py (22 UE-ASSET-* rules + 5 T3D parser probes, 0.1s)
 ```
 
-## 14 Standardized Categories (79 Deterministic Rules)
+## 19 Standardized Categories (98 Deterministic Rules)
 
 | # | Category | Engine | Rule IDs | Golden Samples (`samples/<dir>`) |
 |---:|---|---|---|---|
@@ -33,7 +33,12 @@ Project-agnostic static analysis and two-stage Multi-Asset / Blueprint / AnimBlu
 | 11 | `11_GAS_GA_GE_GC` | Code Sonar | `UE-LYRA-004`, `UE-MAPLE-004`, `ARCH-BOUNDARY-006`, `UE-GAS-001` | `Compliant/`, `NonCompliant/` |
 | 12 | `12_PoolNotifyTests` | Code Sonar | `UE-MAPLE-002`, `UE-POOL-001`, `UE-LYRA-010`, `UE-TEST-001..004` | `Compliant/`, `NonCompliant/`, `Exempt/` |
 | 13 | `13_AnimInstanceAndLayers` | Code Sonar | `UE-ANIM-001`, `UE-ANIM-002`, `UE-ANIM-003` | `Compliant/`, `NonCompliant/` |
-| 14 | `14_AssetIR_BlueprintsAndAnimBP` | Asset IR Sonar | `UE-ASSET-001..018` (incl. Blueprint Graph `015`, AnimBP `016`, Linked Anim Layer / `ALI_*` `017`, Dual-Core Motion `018`) | `Compliant/`, `NonCompliant/`, `Exempt/` |
+| 14 | `14_AssetIR_BlueprintsAndAnimBP` | Asset IR Sonar | `UE-ASSET-001..022` (Blueprint Graph `015`, AnimBP `016`, Linked Anim Layer / `ALI_*` `017`, Dual-Core `UAnimMetaData` `018`, Material Graph `019`, Level Lighting/LFV `020`, StateTree `021`, Maple DataAssets `022`) | `Compliant/`, `NonCompliant/`, `Exempt/`, `T3D_Parser/` |
+| 15 | `15_MapleInput` | Code Sonar | `UE-INPUT-001..003` (Stateless `UMapleInputHandler`, centralized allowlist/RPC in `InputManager`, paired `Add/RemoveMappingContext`) | `Compliant/`, `NonCompliant/` |
+| 16 | `16_MapleInventory` | Code Sonar | `UE-INV-001..003` (`OwnerOnly` player inventory, pure `ItemFragment`, `IInventorySystemInterface`) | `Compliant/`, `NonCompliant/`, `Exempt/` |
+| 17 | `17_MapleBotAI` | Code Sonar | `UE-AI-001..003` (Zero `AIController::Tick` combat scans, AI `Minimal` ASC replication, decoupled StateTree/BT tasks) | `Compliant/`, `NonCompliant/` |
+| 18 | `18_MapleInteraction` | Code Sonar | `UE-INTERACT-001..003` (`IInteractionTargetInterface` + `HasAuthority()`, zero global `ECC_Pawn` ignore, symmetric `IgnoreActorWhenMoving`) | `Compliant/`, `NonCompliant/` |
+| 19 | `19_MapleFactions` | Code Sonar | `UE-FACTION-001..003` (`IFactionMemberInterface` + authority mutation, zero hardcoded player-vs-AI friendliness, `IGenericTeamAgentInterface`) | `Compliant/`, `NonCompliant/` |
 
 ## Quick Commands
 

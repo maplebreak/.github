@@ -1,6 +1,6 @@
 {
-  "schema_version": "6.0.0",
-  "description": "Materialized 14-Category Golden Sample Library (Compliant / NonCompliant / Exempt) for UE5 Sonar C++ x Lyra x Maple + Blueprint/AnimBP Asset IR Engine",
+  "schema_version": "6.1.0",
+  "description": "Materialized 19-Category Golden Sample Library (Compliant / NonCompliant / Exempt + Stage-1 T3D Fixtures) for UE5 Sonar C++ x Lyra x All 7 Maple Plugins + Asset/Graph IR Engine",
   "code_cases": [
     {
       "name": "C01_CppQuality_Compliant",
@@ -360,6 +360,136 @@
         "UE-ANIM-002": 1,
         "UE-ANIM-003": 1
       }
+    },
+    {
+      "name": "C15_MapleInput_Compliant",
+      "category": "15_MapleInput",
+      "kind": "compliant",
+      "files": [
+        { "src": "15_MapleInput/Compliant/CleanAttackInputHandler.cpp", "virtual_path": "Source/Game/Private/Input/Handlers/CleanAttackInputHandler.cpp" },
+        { "src": "15_MapleInput/Compliant/CleanInputManager.cpp", "virtual_path": "Source/Game/Private/Input/CleanInputManagerComponent.cpp" }
+      ]
+    },
+    {
+      "name": "C15_MapleInput_NonCompliant",
+      "category": "15_MapleInput",
+      "kind": "non_compliant",
+      "files": [
+        { "src": "15_MapleInput/NonCompliant/BadAttackInputHandler.h", "virtual_path": "Source/Game/Public/Input/Handlers/BadAttackInputHandler.h" },
+        { "src": "15_MapleInput/NonCompliant/BadAttackInputHandler.cpp", "virtual_path": "Source/Game/Private/Input/Handlers/BadAttackInputHandler.cpp" },
+        { "src": "15_MapleInput/NonCompliant/BadVehicleInputBridge.cpp", "virtual_path": "Source/Game/Private/Combat/Vehicles/BadVehicleInputBridge.cpp" }
+      ],
+      "expected_rules": {
+        "UE-INPUT-001": 2,
+        "UE-INPUT-002": 2,
+        "UE-INPUT-003": 1
+      }
+    },
+    {
+      "name": "C16_MapleInventory_Compliant",
+      "category": "16_MapleInventory",
+      "kind": "compliant",
+      "files": [
+        { "src": "16_MapleInventory/Compliant/CleanPlayerInventory.h", "virtual_path": "Source/Game/Public/Player/CleanPlayerInventory.h" },
+        { "src": "16_MapleInventory/Compliant/CleanEquipmentFragment.cpp", "virtual_path": "Source/Game/Private/Inventory/Fragments/CleanEquipmentFragment.cpp" }
+      ]
+    },
+    {
+      "name": "C16_MapleInventory_Exempt_LootChest",
+      "category": "16_MapleInventory",
+      "kind": "exempt",
+      "files": [
+        { "src": "16_MapleInventory/Exempt/LootChestInventoryComponent.cpp", "virtual_path": "Source/Game/Private/Inventory/LootChestInventoryComponent.cpp" }
+      ]
+    },
+    {
+      "name": "C16_MapleInventory_NonCompliant",
+      "category": "16_MapleInventory",
+      "kind": "non_compliant",
+      "files": [
+        { "src": "16_MapleInventory/NonCompliant/BadPlayerInventory.h", "virtual_path": "Source/Game/Public/Player/BadPlayerInventory.h" },
+        { "src": "16_MapleInventory/NonCompliant/BadEquipmentFragment.cpp", "virtual_path": "Source/Game/Private/Inventory/Fragments/BadEquipmentFragment.cpp" }
+      ],
+      "expected_rules": {
+        "UE-INV-001": 1,
+        "UE-INV-002": 2,
+        "UE-INV-003": 1
+      }
+    },
+    {
+      "name": "C17_MapleBotAI_Compliant",
+      "category": "17_MapleBotAI",
+      "kind": "compliant",
+      "files": [
+        { "src": "17_MapleBotAI/Compliant/CleanBotAIController.cpp", "virtual_path": "Source/Game/Private/AI/CleanBotAIController.cpp" },
+        { "src": "17_MapleBotAI/Compliant/CleanAICharacter.cpp", "virtual_path": "Source/Game/Private/Character/CleanAICharacter.cpp" },
+        { "src": "17_MapleBotAI/Compliant/CleanBotStateTreeTask.cpp", "virtual_path": "Source/Game/Private/AI/CleanBotStateTreeTask.cpp" }
+      ]
+    },
+    {
+      "name": "C17_MapleBotAI_NonCompliant",
+      "category": "17_MapleBotAI",
+      "kind": "non_compliant",
+      "files": [
+        { "src": "17_MapleBotAI/NonCompliant/BadBotAIController.cpp", "virtual_path": "Source/Game/Private/AI/BadBotAIController.cpp" },
+        { "src": "17_MapleBotAI/NonCompliant/BadAICharacter.cpp", "virtual_path": "Source/Game/Private/Character/BadAICharacter.cpp" },
+        { "src": "17_MapleBotAI/NonCompliant/BadBotStateTreeTask.cpp", "virtual_path": "Source/Game/Private/AI/BadBotStateTreeTask.cpp" }
+      ],
+      "expected_rules": {
+        "UE-AI-001": 1,
+        "UE-AI-002": 1,
+        "UE-AI-003": 2
+      }
+    },
+    {
+      "name": "C18_MapleInteraction_Compliant",
+      "category": "18_MapleInteraction",
+      "kind": "compliant",
+      "files": [
+        { "src": "18_MapleInteraction/Compliant/CleanInteractableDoor.h", "virtual_path": "Source/Game/Public/Interaction/CleanInteractableDoor.h" },
+        { "src": "18_MapleInteraction/Compliant/CleanInteractableDoor.cpp", "virtual_path": "Source/Game/Private/Interaction/CleanInteractableDoor.cpp" },
+        { "src": "18_MapleInteraction/Compliant/CleanPairedInteractionCoordinator.cpp", "virtual_path": "Source/Game/Private/Interaction/CleanPairedInteractionCoordinator.cpp" }
+      ]
+    },
+    {
+      "name": "C18_MapleInteraction_NonCompliant",
+      "category": "18_MapleInteraction",
+      "kind": "non_compliant",
+      "files": [
+        { "src": "18_MapleInteraction/NonCompliant/BadInteractableDoor.h", "virtual_path": "Source/Game/Public/Interaction/BadInteractableDoor.h" },
+        { "src": "18_MapleInteraction/NonCompliant/BadInteractableDoor.cpp", "virtual_path": "Source/Game/Private/Interaction/BadInteractableDoor.cpp" },
+        { "src": "18_MapleInteraction/NonCompliant/BadPairedInteractionCoordinator.cpp", "virtual_path": "Source/Game/Private/Interaction/BadPairedInteractionCoordinator.cpp" }
+      ],
+      "expected_rules": {
+        "UE-INTERACT-001": 2,
+        "UE-INTERACT-002": 1,
+        "UE-INTERACT-003": 1
+      }
+    },
+    {
+      "name": "C19_MapleFactions_Compliant",
+      "category": "19_MapleFactions",
+      "kind": "compliant",
+      "files": [
+        { "src": "19_MapleFactions/Compliant/CleanFactionMember.h", "virtual_path": "Source/Game/Public/Factions/CleanFactionMember.h" },
+        { "src": "19_MapleFactions/Compliant/CleanFactionMember.cpp", "virtual_path": "Source/Game/Private/Factions/CleanFactionMember.cpp" },
+        { "src": "19_MapleFactions/Compliant/CleanFactionDamageHelper.cpp", "virtual_path": "Source/Game/Private/Combat/CleanFactionDamageHelper.cpp" }
+      ]
+    },
+    {
+      "name": "C19_MapleFactions_NonCompliant",
+      "category": "19_MapleFactions",
+      "kind": "non_compliant",
+      "files": [
+        { "src": "19_MapleFactions/NonCompliant/BadFactionMember.h", "virtual_path": "Source/Game/Public/Factions/BadFactionMember.h" },
+        { "src": "19_MapleFactions/NonCompliant/BadFactionMember.cpp", "virtual_path": "Source/Game/Private/Factions/BadFactionMember.cpp" },
+        { "src": "19_MapleFactions/NonCompliant/BadCombatFriendCheck.cpp", "virtual_path": "Source/Game/Private/Combat/BadCombatFriendCheck.cpp" }
+      ],
+      "expected_rules": {
+        "UE-FACTION-001": 2,
+        "UE-FACTION-002": 1,
+        "UE-FACTION-003": 1
+      }
     }
   ],
   "asset_ir_cases": [
@@ -416,6 +546,110 @@
         "UE-ASSET-013": 2,
         "UE-ASSET-014": 4,
         "UE-ASSET-018": 1
+      }
+    },
+    {
+      "name": "A06_AssetIR_AnimMetaDataDualCore_NonCompliant",
+      "category": "14_AssetIR_BlueprintsAndAnimBP",
+      "kind": "non_compliant",
+      "ir_file": "14_AssetIR_BlueprintsAndAnimBP/NonCompliant/noncompliant_anim_metadata_dualcore_ir.json",
+      "expected_rules": {
+        "UE-ASSET-018": 4
+      }
+    },
+    {
+      "name": "A07_AssetIR_MaterialLevelLighting_NonCompliant",
+      "category": "14_AssetIR_BlueprintsAndAnimBP",
+      "kind": "non_compliant",
+      "ir_file": "14_AssetIR_BlueprintsAndAnimBP/NonCompliant/noncompliant_material_level_lighting_ir.json",
+      "expected_rules": {
+        "UE-ASSET-019": 4,
+        "UE-ASSET-020": 7
+      }
+    },
+    {
+      "name": "A08_AssetIR_StateTreeAndMapleDataAssets_NonCompliant",
+      "category": "14_AssetIR_BlueprintsAndAnimBP",
+      "kind": "non_compliant",
+      "ir_file": "14_AssetIR_BlueprintsAndAnimBP/NonCompliant/noncompliant_statetree_maple_dataassets_ir.json",
+      "expected_rules": {
+        "UE-ASSET-021": 3,
+        "UE-ASSET-022": 6
+      }
+    }
+  ],
+  "t3d_parser_cases": [
+    {
+      "name": "T01_T3D_Blueprint_Compliant",
+      "parser": "blueprint",
+      "t3d_file": "14_AssetIR_BlueprintsAndAnimBP/T3D_Parser/T01_Blueprint_Compliant.t3d",
+      "expected_fields": {
+        "decoded": true,
+        "active_event_tick": false,
+        "calls_get_all_actors": false,
+        "raw_umg_button_count": 0,
+        "common_button_count": 1
+      }
+    },
+    {
+      "name": "T02_T3D_Blueprint_NonCompliant",
+      "parser": "blueprint",
+      "t3d_file": "14_AssetIR_BlueprintsAndAnimBP/T3D_Parser/T02_Blueprint_NonCompliant.t3d",
+      "expected_fields": {
+        "decoded": true,
+        "active_event_tick": true,
+        "calls_get_all_actors": true,
+        "calls_delay_in_tick": true,
+        "calls_load_asset_blocking": true,
+        "calls_play_anim_montage": true,
+        "calls_set_input_mode": true,
+        "raw_umg_button_count": 1,
+        "casts_to_concrete_character": ["GamePlayerCharacter"]
+      }
+    },
+    {
+      "name": "T03_T3D_AnimBlueprint_HostMain_Compliant",
+      "parser": "anim_blueprint",
+      "t3d_file": "14_AssetIR_BlueprintsAndAnimBP/T3D_Parser/T03_AnimBlueprint_HostMain_Compliant.t3d",
+      "expected_fields": {
+        "decoded": true,
+        "has_default_slot": true,
+        "has_inertialization": true,
+        "has_linked_anim_layer_node": true,
+        "has_property_access": true,
+        "has_state_machine": true,
+        "active_bp_update_animation": false,
+        "linked_layer_names": ["Locomotion_Cycle"],
+        "implemented_layer_graphs": ["Locomotion_Cycle"],
+        "anim_node_functions": ["OnUpdateLocomotion"]
+      }
+    },
+    {
+      "name": "T04_T3D_AnimBlueprint_HeavyUpdate_NonCompliant",
+      "parser": "anim_blueprint",
+      "t3d_file": "14_AssetIR_BlueprintsAndAnimBP/T3D_Parser/T04_AnimBlueprint_HeavyUpdate_NonCompliant.t3d",
+      "expected_fields": {
+        "decoded": true,
+        "has_default_slot": false,
+        "has_inertialization": false,
+        "has_linked_anim_layer_node": true,
+        "active_bp_update_animation": true,
+        "bp_update_node_count": 6,
+        "calls_get_all_actors": true,
+        "calls_load_asset_blocking": true,
+        "casts_to_concrete_character": ["HeroCharacter"]
+      }
+    },
+    {
+      "name": "T05_T3D_Material_PermutationAndHLSL_NonCompliant",
+      "parser": "material",
+      "t3d_file": "14_AssetIR_BlueprintsAndAnimBP/T3D_Parser/T05_Material_PermutationAndHLSL_NonCompliant.t3d",
+      "expected_fields": {
+        "decoded": true,
+        "static_switch_count": 9,
+        "texture_sampler_count": 3,
+        "custom_hlsl_node_count": 1,
+        "max_custom_hlsl_lines": 12
       }
     }
   ]

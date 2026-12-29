@@ -1,24 +1,24 @@
-# 09 — UE5 Sonar v6.0 Code, Blueprint & AnimBlueprint IR Governance (`UE-SONAR`)
+# 09 — UE5 Sonar v6.1 Code, Maple 7-Plugin Family & Deep Asset/Graph IR Governance (`UE-SONAR`)
 
 - **Spec ID**: `UE-SONAR`
 - **Toolkit Home**: `maplebreak/.github/ue-sonar/`
 - **Reusable Cloud CI Workflow**: `maplebreak/.github/.github/workflows/ue-sonar-gate.yml`
-- **Schemas**: `ue-sonar/schema/code_scan.schema.json` & `ue-sonar/schema/asset_ir.schema.json` (`v6.0.0`)
+- **Schemas**: `ue-sonar/schema/code_scan.schema.json` & `ue-sonar/schema/asset_ir.schema.json` (`v6.1.0`)
 
 ---
 
 ## 1. Design Mandate (Deterministic Gates + Two-Stage Asset/Graph IR)
 
 1. **Zero Subjective Scoring**: Quality audits MUST report deterministic Sonar severities (`BLOCKER`, `CRITICAL`, `MAJOR`, `MINOR`) and dual-sided architecture slot boundary violations (`slot_found -> canonical_owner`).
-2. **Materialized 14-Category Golden Samples**: Every rule MUST be backed by materialized, inspectable `Compliant/`, `NonCompliant/`, and (where applicable) `Exempt/` reference files registered in `ue-sonar/samples/manifest.json`. Both Code Sonar and Asset IR Sonar MUST pass 100% of self-tests (`--self-test`) in `< 1s` with zero UE Editor dependency.
-3. **Two-Stage Blueprint & AnimBP IR Decoding**:
-   - **Stage 1 (`ue_asset_ir_export.py`)**: Runs read-only inside headless `UnrealEditor-Cmd -NullRHI`. Exports UTF-16 LE `.t3d` text via `ue.Exporter.run_asset_export_task` for Blueprints, AnimLayerInterfaces (`ALI_*`), and AnimBlueprints (`HostMain` / `LinkedLayer` / `Standalone`) and serializes a clean, git-diffable `asset_ir.json` (`schema v6.0.0`) containing **zero rule logic**.
-   - **Stage 2 (`ue_asset_sonar_scan.py`)**: Pure Python with zero UE dependency. Consumes `asset_ir.json` + optional `code_scan.json` and evaluates `UE-ASSET-001` through `UE-ASSET-018` in `~0.1s`.
+2. **Materialized 19-Category Golden Samples (All 7 Maple Plugins + Lyra/UE 5.7)**: Every rule MUST be backed by materialized, inspectable `Compliant/`, `NonCompliant/`, and (where applicable) `Exempt/` reference files registered in `ue-sonar/samples/manifest.json`. Both Code Sonar (`43/43`) and Asset/T3D IR Sonar (`13/13`) MUST pass 100% of self-tests (`--self-test`) in `< 1s` with zero UE Editor dependency.
+3. **Two-Stage Multi-Asset, Blueprint, AnimBP, Material & Level IR Decoding**:
+   - **Stage 1 (`ue_asset_ir_export.py` + pure-Python `ue_t3d_ir_parser.py`)**: Runs read-only inside headless `UnrealEditor-Cmd -NullRHI`. Exports UTF-16 LE `.t3d` text via `ue.Exporter.run_asset_export_task` for Blueprints, AnimLayerInterfaces (`ALI_*`), AnimBlueprints (`HostMain` / `LinkedLayer` / `Standalone`), and Master Materials, decodes `UAnimMetaData` (`MotionProfile` segments & root-motion exclusivity), `StateTree`, Maple DataAssets (`MapleInput` / `MapleInventory` / `MapleFactions` / `MapleGAS`), and optional Level Lighting/LocalFogVolume metrics (`ASSET_IR_DECODE_LEVELS=1`), serializing `asset_ir.json` (`schema v6.1.0`) with **zero rule logic**.
+   - **Stage 2 (`ue_asset_sonar_scan.py`)**: Pure Python with zero UE dependency. Consumes `asset_ir.json` + optional `code_scan.json`, evaluates `UE-ASSET-001..022`, and directly unit-tests Stage-1 `ue_t3d_ir_parser.py` on materialized `.t3d` fixtures in `~0.1s`.
 4. **Line-Level Incremental Cloud CI**: Downstream PR workflows MUST run `--diff-base origin/<base> --diff-scope lines --fail-on BLOCKER,CRITICAL` so newly introduced or modified lines are blocked within `2–3s` without tripping over legacy baseline debt.
 
 ---
 
-## 2. 14-Category Rule Taxonomy (79 Deterministic Rules)
+## 2. 19-Category Rule Taxonomy (98 Deterministic Rules)
 
 | # | Category | Rules | Scope |
 |---:|---|---|---|
@@ -35,7 +35,12 @@
 | 11 | `11_GAS_GA_GE_GC` | `UE-LYRA-004`, `UE-MAPLE-004`, `ARCH-BOUNDARY-006`, `UE-GAS-001` | UE 5.7 Mixed-mode GAS redlines, zero shadow montages, zero GA `SetActorRotation`, zero non-GA `Infinite` lock GE + `FTimer` |
 | 12 | `12_PoolNotifyTests` | `UE-MAPLE-002`, `UE-POOL-001`, `UE-LYRA-010`, `UE-TEST-001..004` | Pooled projectiles, zero non-GA `GenericGameplayEventCallbacks` hijacking, honest tests, double-PIE deadlock guard, `CreateNewWorldContext`, `-NullRHI` `GetImportedSize`, `#if WITH_DEV_AUTOMATION_TESTS` |
 | 13 | `13_AnimInstanceAndLayers` | `UE-ANIM-001`, `UE-ANIM-002`, `UE-ANIM-003` | Thread-safe `NativeThreadSafeUpdateAnimation`, zero per-frame tag polling, symmetric `NativeUninitializeAnimation` cleanup |
-| 14 | `14_AssetIR_BlueprintsAndAnimBP` | `UE-ASSET-001..018` (18) | Cook/Redirector/C++ cross-check (`001`), GA/GE/Actor/Widget BP (`002..005`), AnimBP (`006`), Materials/VFX/Textures/Montages/Notifies/AnimSeq/DT/Audio (`007..014`), **Blueprint Graph IR (`015`)**, **AnimBP Graph & Fast-Path (`016`)**, **Linked Anim Layer & `ALI_*` Contract (`017`)**, **Lyra Dual-Core Motion Asset Contract (`018`)** |
+| 14 | `14_AssetIR_BlueprintsAndAnimBP` | `UE-ASSET-001..022` (22) | Cook/Redirector/C++ cross-check (`001`), GA/GE/Actor/Widget BP (`002..005`), AnimBP (`006`), Materials/VFX/Textures/Montages/Notifies/AnimSeq/DT/Audio (`007..014`), **Blueprint Graph IR (`015`)**, **AnimBP Graph & Fast-Path (`016`)**, **Linked Anim Layer & `ALI_*` (`017`)**, **Dual-Core `UAnimMetaData` (`018`)**, **Material Graph Budgets (`019`)**, **Level Lighting & LFV (`020`)**, **StateTree AI (`021`)**, **Maple DataAssets (`022`)** + **5 Stage-1 `.t3d` Parser Probes** |
+| 15 | `15_MapleInput` | `UE-INPUT-001..003` (3) | Stateless `UMapleInputHandler` (no combat/GAS/physics mutation), centralized security allowlist/RPC in `UMapleInputManagerComponent`, paired `Add/RemoveMappingContext` |
+| 16 | `16_MapleInventory` | `UE-INV-001..003` (3) | Player inventory `EInventoryReplicationMode::OwnerOnly` (world chests exempt), immutable pure `ItemFragment`, `IInventorySystemInterface::GetInventoryManager_Implementation` |
+| 17 | `17_MapleBotAI` | `UE-AI-001..003` (3) | Zero `AIController::Tick` combat scans/mutations, AI local ASC `EGameplayEffectReplicationMode::Minimal`, decoupled StateTree/BT nodes |
+| 18 | `18_MapleInteraction` | `UE-INTERACT-001..003` (3) | `IInteractionTargetInterface` + `HasAuthority()` Fail-Closed execution, zero global `ECC_Pawn` ignore, symmetric `IgnoreActorWhenMoving` peer collision leases |
+| 19 | `19_MapleFactions` | `UE-FACTION-001..003` (3) | `IFactionMemberInterface` + authority-only faction mutations, zero hardcoded player-vs-AI friendliness checks in combat, `IGenericTeamAgentInterface::GetGenericTeamId` |
 
 ---
 

@@ -1,0 +1,28 @@
+Begin Object Class=/Script/UMGEditor.WidgetBlueprint Name="WBP_BadModal"
+   Begin Object Class=/Script/UMG.Button Name="RawButton_0"
+   End Object
+   Begin Object Name="EventGraph"
+      Begin Object Class=/Script/BlueprintGraph.K2Node_Event Name="K2Node_Event_0"
+         EventReference=(MemberParent="/Script/CoreUObject.Class'/Script/Engine.Actor'",MemberName="ReceiveTick")
+         CustomProperties Pin (PinName="then",Direction="EGPD_Output",LinkedTo=(K2Node_CallFunction_0 1111))
+      End Object
+      Begin Object Class=/Script/BlueprintGraph.K2Node_CallFunction Name="K2Node_CallFunction_0"
+         FunctionReference=(MemberName="GetAllActorsOfClass")
+      End Object
+      Begin Object Class=/Script/BlueprintGraph.K2Node_CallFunction Name="K2Node_CallFunction_1"
+         FunctionReference=(MemberName="Delay")
+      End Object
+      Begin Object Class=/Script/BlueprintGraph.K2Node_CallFunction Name="K2Node_CallFunction_2"
+         FunctionReference=(MemberName="LoadAsset_Blocking")
+      End Object
+      Begin Object Class=/Script/BlueprintGraph.K2Node_CallFunction Name="K2Node_CallFunction_3"
+         FunctionReference=(MemberName="PlayAnimMontage")
+      End Object
+      Begin Object Class=/Script/BlueprintGraph.K2Node_CallFunction Name="K2Node_CallFunction_4"
+         FunctionReference=(MemberName="SetInputMode_UIOnly")
+      End Object
+      Begin Object Class=/Script/BlueprintGraph.K2Node_DynamicCast Name="K2Node_DynamicCast_0"
+         TargetType="/Script/CoreUObject.Class'/Script/Game.GamePlayerCharacter'"
+      End Object
+   End Object
+End Object
