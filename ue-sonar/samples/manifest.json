@@ -136,6 +136,14 @@
       ]
     },
     {
+      "name": "C05_DataAssets_Compliant_DualEndAsyncPreload",
+      "category": "05_DataAssets",
+      "kind": "compliant",
+      "files": [
+        { "src": "05_DataAssets/Compliant/GameDualEndPreloadSubsystem.cpp", "virtual_path": "Source/Game/Private/Combat/GameDualEndPreloadSubsystem.cpp" }
+      ]
+    },
+    {
       "name": "C05_DataAssets_NonCompliant",
       "category": "05_DataAssets",
       "kind": "non_compliant",
@@ -272,6 +280,14 @@
       "kind": "compliant",
       "files": [
         { "src": "11_GAS_GA_GE_GC/Compliant/SafeGameAbilitySystemComponent.cpp", "virtual_path": "Source/Game/Private/AbilitySystem/SafeGameAbilitySystemComponent.cpp" }
+      ]
+    },
+    {
+      "name": "C11_GAS_GA_GE_GC_Exempt_MultiTuASC",
+      "category": "11_GAS_GA_GE_GC",
+      "kind": "exempt",
+      "files": [
+        { "src": "11_GAS_GA_GE_GC/Exempt/AbilitySystemTransitionsSplitTU.cpp", "virtual_path": "Source/Game/Private/AbilitySystem/GameAbilitySystemTransitions.cpp" }
       ]
     },
     {

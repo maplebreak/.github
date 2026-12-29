@@ -1457,12 +1457,13 @@ def scan_repo(
                 raw_lines[ln - 1],
             )
 
-        # UE-MAPLE-004: Shadow Montage outside Abilities / Tasks / ASC / Animation / UI Preview
+        # UE-MAPLE-004: Shadow Montage outside Abilities / Tasks / ASC (incl. split ASC TUs) / Animation / UI Preview
         in_allowed_montage_zone = (
             "/abilities/" in rel_low
             or "/tasks/" in rel_low
             or "abilitysystemcomponent" in rel_low
             or ("abilitysystem" in rel_low and "montage" in rel_low)
+            or bool(re.search(r"\bU[A-Za-z_]\w*AbilitySystemComponent::", clean))
             or "/animation/" in rel_low
             or "/preview/" in rel_low
             or "animinstance" in rel_low
