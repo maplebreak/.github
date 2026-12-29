@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""UE5 + SonarSource C++ x Epic Lyra x Maple Reference-Contract Static Code Engine (v6.0).
+"""UE5 + SonarSource C++ x Epic Lyra x Maple Reference-Contract Static Code Engine (v6.1).
 
-Zero-UE-Editor dependency. Scans UE5 C++ (runtime + automation tests) across 13 standardized
-categories (61 deterministic rules) and verifies all materialized Compliant / NonCompliant / Exempt
-samples under `.github/ue-sonar/samples/`.
+Zero-UE-Editor dependency. Scans UE5 C++ (runtime + automation tests) across 18 standardized
+C++ categories (76 deterministic rules covering all 7 Maple plugins + Lyra/UE 5.7) and verifies
+all materialized Compliant / NonCompliant / Exempt samples under `.github/ue-sonar/samples/`.
 
 Categories:
   01_CppQuality            : CPP-S138, S3776, S2259, S2637, S5000..S5009, S1135 (15 rules)
@@ -19,6 +19,11 @@ Categories:
   11_GAS_GA_GE_GC          : UE-LYRA-004, UE-MAPLE-004, ARCH-BOUNDARY-006, UE-GAS-001
   12_PoolNotifyTests       : UE-MAPLE-002, UE-POOL-001, UE-LYRA-010, UE-TEST-001..004
   13_AnimInstanceAndLayers : UE-ANIM-001, UE-ANIM-002, UE-ANIM-003
+  15_MapleInput            : UE-INPUT-001, UE-INPUT-002, UE-INPUT-003
+  16_MapleInventory        : UE-INV-001, UE-INV-002, UE-INV-003
+  17_MapleBotAI            : UE-AI-001, UE-AI-002, UE-AI-003
+  18_MapleInteraction      : UE-INTERACT-001, UE-INTERACT-002, UE-INTERACT-003
+  19_MapleFactions         : UE-FACTION-001, UE-FACTION-002, UE-FACTION-003
 
 Usage:
   python ue_sonar_code_scan.py --self-test [--samples-dir <path>]
@@ -213,6 +218,20 @@ def detect_arch_slot(rel_posix: str) -> Optional[str]:
         return "SLOT-11:GameMode"
     if "animinstance" in stem or "animlayer" in stem:
         return "SLOT-12:AnimInstance"
+    if "inputhandler" in stem or ("input" in parts and "handlers" in parts):
+        return "SLOT-13:InputHandler"
+    if "inputmanager" in stem:
+        return "SLOT-14:InputManager"
+    if "aicontroller" in stem or "botcontroller" in stem or "botaicontroller" in stem:
+        return "SLOT-15:AIController"
+    if any(tok in stem for tok in ("statetree", "bttask", "btservice", "btdecorator")):
+        return "SLOT-16:AITaskOrEval"
+    if "inventory" in parts or "inventory" in stem:
+        return "SLOT-17:Inventory"
+    if "interaction" in parts or "interaction" in stem:
+        return "SLOT-18:Interaction"
+    if "faction" in parts or "faction" in stem:
+        return "SLOT-19:Faction"
     return None
 
 
@@ -632,6 +651,7 @@ def scan_repo(
         is_cpp = rel.endswith(".cpp")
         is_h = rel.endswith(".h")
         rel_low = rel.lower()
+        stem = path.stem.lower()
 
         def emit(
             rule_id: str,
@@ -1084,9 +1104,12 @@ def scan_repo(
         # =====================================================================
         # CATEGORY 04: UInterface, L2/L3 DAG & Decoupling
         # =====================================================================
-        # UE-MAPLE-001: Raw Cast<ICombat*Interface / IMaple*Interface>
+        # UE-MAPLE-001: Raw Cast<I(Combat|Maple|Inventory|Interaction|Faction|Bot|Input|Perception)*Interface>
         if is_cpp:
-            for m in re.finditer(r"\bCast\s*<\s*(I(?:Combat|Maple)\w*Interface)\s*>", clean):
+            for m in re.finditer(
+                r"\bCast\s*<\s*(I(?:Combat|Maple|Inventory|Interaction|Faction|Bot|Input|Perception)\w*Interface)\s*>",
+                clean,
+            ):
                 iface_name = m.group(1)
                 if iface_name in cpp_only_interfaces:
                     continue
@@ -1568,6 +1591,236 @@ def scan_repo(
                         raw_lines[ln - 1],
                     )
 
+        # =====================================================================
+        # CATEGORY 15: MapleInput (Thin Stateless Handlers & IMC Lifecycle)
+        # =====================================================================
+        if slot == "SLOT-13:InputHandler":
+            # UE-INPUT-001: Stateless UMapleInputHandler must not mutate combat/GAS/physics state directly
+            if is_cpp:
+                for m in re.finditer(
+                    r"\b(?:ApplyGameplayEffectToSelf|ApplyGameplayEffectToTarget|ApplyGameplayEffectSpecToSelf|"
+                    r"ApplyGameplayEffectSpecToTarget|LaunchCharacter|PlayAnimMontage|Montage_Play|SpawnActor|SetMaxWalkSpeed)\b",
+                    clean,
+                ):
+                    ln = clean.count("\n", 0, m.start()) + 1
+                    emit(
+                        "UE-INPUT-001", "CRITICAL", "15_MapleInput", ln,
+                        f"UMapleInputHandler mutates gameplay/combat state directly via `{m.group(0)}` (emit intent GameplayEvent to GA instead)",
+                        raw_lines[ln - 1],
+                        slot_found="SLOT-13:InputHandler",
+                        canonical_owner="SLOT-06:GameplayAbility",
+                    )
+            # UE-INPUT-002: InputHandler must not host Server RPCs or decentralized security allowlists
+            for m in re.finditer(
+                r"UFUNCTION\s*\([^)]*\bServer\b|\b(?:IsServerGameplayEventAllowed|AllowedServerEventTags|AllowedEventTags)\b",
+                clean,
+            ):
+                ln = clean.count("\n", 0, m.start()) + 1
+                emit(
+                    "UE-INPUT-002", "MAJOR", "15_MapleInput", ln,
+                    "Security allowlist or Server RPC placed inside UMapleInputHandler (centralize in UMapleInputManagerComponent)",
+                    raw_lines[ln - 1],
+                    slot_found="SLOT-13:InputHandler",
+                    canonical_owner="SLOT-14:InputManager(UMapleInputManagerComponent)",
+                )
+
+        # UE-INPUT-003: Unpaired EnhancedInput AddMappingContext without RemoveMappingContext outside InputManager/PC
+        if is_cpp and slot not in ("SLOT-14:InputManager", "SLOT-02:PlayerController"):
+            if re.search(r"\bAddMappingContext\s*\(", clean) and not re.search(r"\bRemoveMappingContext\s*\(", clean):
+                m = re.search(r"\bAddMappingContext\s*\(", clean)
+                ln = clean.count("\n", 0, m.start()) + 1 if m else 1
+                emit(
+                    "UE-INPUT-003", "MAJOR", "15_MapleInput", ln,
+                    "AddMappingContext called outside InputManager/PC without paired RemoveMappingContext (leaks IMC across Possess/Vehicle swaps)",
+                    raw_lines[ln - 1],
+                )
+
+        # =====================================================================
+        # CATEGORY 16: MapleInventory (OwnerOnly Replication, Fragment Purity & Interface)
+        # =====================================================================
+        # UE-INV-001: Player/Character/PlayerState inventory must use OwnerOnly (not Everyone)
+        if re.search(r"\bEInventoryReplicationMode::Everyone\b", clean):
+            is_world_container = any(tok in stem for tok in ("chest", "loot", "container", "crate", "vendor", "pickup", "stash"))
+            if not is_world_container:
+                m = re.search(r"\bEInventoryReplicationMode::Everyone\b", clean)
+                ln = clean.count("\n", 0, m.start()) + 1 if m else 1
+                emit(
+                    "UE-INV-001", "CRITICAL", "16_MapleInventory", ln,
+                    "Player/Character inventory sets EInventoryReplicationMode::Everyone (leaks private items & wastes net bandwidth; use OwnerOnly)",
+                    raw_lines[ln - 1],
+                )
+
+        # UE-INV-002: MapleInventoryItemFragment must remain pure data/GAS metadata (no SpawnActor/Timer/concrete PlayerCharacter cast)
+        if is_cpp and "fragment" in stem and ("inventory" in rel_low or "itemfragment" in stem or "accessoryfragment" in stem):
+            for m in re.finditer(
+                r"\b(?:SpawnActor|PlayAnimMontage|Montage_Play)\b|\bGetTimerManager\s*\(\s*\)\s*\.\s*SetTimer\b|"
+                r"\bCast\s*<\s*A(?!Character\b|Pawn\b|Actor\b)[A-Za-z_]\w*PlayerCharacter\s*>",
+                clean,
+            ):
+                ln = clean.count("\n", 0, m.start()) + 1
+                emit(
+                    "UE-INV-002", "MAJOR", "16_MapleInventory", ln,
+                    f"Inventory ItemFragment performs impure runtime side effect / concrete cast `{m.group(0)}` (keep Fragments immutable data-driven)",
+                    raw_lines[ln - 1],
+                )
+
+        # UE-INV-003: Actor/PlayerState implementing IInventorySystemInterface must implement GetInventoryManager_Implementation
+        if is_h and re.search(r"public\s+IInventorySystemInterface\b", clean) and "class MAPLEINVENTORY_API IInventorySystemInterface" not in clean:
+            if "GetInventoryManager_Implementation" not in clean:
+                m = re.search(r"public\s+IInventorySystemInterface\b", clean)
+                ln = clean.count("\n", 0, m.start()) + 1 if m else 1
+                emit(
+                    "UE-INV-003", "CRITICAL", "16_MapleInventory", ln,
+                    "Class implements IInventorySystemInterface without GetInventoryManager_Implementation override",
+                    raw_lines[ln - 1],
+                )
+
+        # =====================================================================
+        # CATEGORY 17: MapleBot / AI & StateTree Architecture
+        # =====================================================================
+        # UE-AI-001: AIController must not run combat/targeting scans inside Tick (delegate to MapleBotStateTreeComponent / BT + GA)
+        if slot == "SLOT-15:AIController" and is_cpp:
+            for fn in funcs:
+                if fn["is_hot"]:
+                    body = "\n".join(clean_lines[fn["start_line"] - 1 : fn["end_line"]])
+                    m_ai = re.search(
+                        r"\b(?:GetAllActorsOfClass|TActorIterator|PlayAnimMontage|ApplyGameplayEffectToSelf|ApplyGameplayEffectToTarget)\b",
+                        body,
+                    )
+                    if m_ai:
+                        ln = fn["start_line"] + body.count("\n", 0, m_ai.start())
+                        emit(
+                            "UE-AI-001", "CRITICAL", "17_MapleBotAI", ln,
+                            f"AIController executes `{m_ai.group(0)}` inside hot Tick (delegate AI decisions to MapleBotStateTreeComponent/BT + GA)",
+                            raw_lines[ln - 1],
+                            slot_found="SLOT-15:AIController",
+                            canonical_owner="SLOT-16:StateTree/BehaviorTree+GA",
+                        )
+
+        # UE-AI-002: AI/Bot Pawn local ASC must use EGameplayEffectReplicationMode::Minimal (not Full/Mixed)
+        if is_cpp and (
+            slot == "SLOT-15:AIController"
+            or any(tok in stem for tok in ("aicharacter", "botcharacter", "aipawn", "botpawn"))
+        ):
+            for m in re.finditer(r"SetReplicationMode\s*\(\s*EGameplayEffectReplicationMode::(Full|Mixed)\s*\)", clean):
+                ln = clean.count("\n", 0, m.start()) + 1
+                emit(
+                    "UE-AI-002", "CRITICAL", "17_MapleBotAI", ln,
+                    f"AI/Bot local ASC sets EGameplayEffectReplicationMode::{m.group(1)} (Lyra requires Minimal for AI bandwidth efficiency)",
+                    raw_lines[ln - 1],
+                )
+
+        # UE-AI-003: StateTree / BT Tasks & Evaluators must not hard-cast concrete PlayerCharacter or bypass CMC movement adapters
+        if slot == "SLOT-16:AITaskOrEval" and is_cpp:
+            for m in re.finditer(
+                r"\bCast\s*<\s*A(?!Character\b|Pawn\b|Actor\b)[A-Za-z_]\w*(?:PlayerCharacter|HeroCharacter)\s*>|"
+                r"\b(?:SetMaxWalkSpeed|AddActorWorldOffset)\s*\(",
+                clean,
+            ):
+                ln = clean.count("\n", 0, m.start()) + 1
+                emit(
+                    "UE-AI-003", "MAJOR", "17_MapleBotAI", ln,
+                    f"AI StateTree/BT node invokes `{m.group(0)}` directly (collaborate via narrow interfaces & UMapleBotMovementAdapter)",
+                    raw_lines[ln - 1],
+                )
+
+        # =====================================================================
+        # CATEGORY 18: MapleInteraction & Paired Interaction Leases
+        # =====================================================================
+        # UE-INTERACT-001: IInteractionTargetInterface contract & Fail-Closed server authority on ExecuteInteraction
+        if is_h and re.search(r"public\s+IInteractionTargetInterface\b", clean):
+            if "GetInteractionTargetComponent_Implementation" not in clean:
+                m = re.search(r"public\s+IInteractionTargetInterface\b", clean)
+                ln = clean.count("\n", 0, m.start()) + 1 if m else 1
+                emit(
+                    "UE-INTERACT-001", "CRITICAL", "18_MapleInteraction", ln,
+                    "Actor implements IInteractionTargetInterface without GetInteractionTargetComponent_Implementation",
+                    raw_lines[ln - 1],
+                )
+        if is_cpp and ("interaction" in rel_low or "interactable" in rel_low):
+            for fn in funcs:
+                if "ExecuteInteraction_Implementation" in fn["sig"]:
+                    body = "\n".join(clean_lines[fn["start_line"] - 1 : fn["end_line"]])
+                    if re.search(r"\b(?:MountPilot|AddItem|Destroy|ApplyGameplayEffect|Possess|SetActorLocation)\s*\(", body) and "HasAuthority" not in body:
+                        emit(
+                            "UE-INTERACT-001", "CRITICAL", "18_MapleInteraction", fn["start_line"],
+                            "ExecuteInteraction_Implementation mutates gameplay state without HasAuthority() Fail-Closed guard",
+                            raw_lines[fn["start_line"] - 1],
+                        )
+
+        # UE-INTERACT-002: Paired interaction / grab / mount must not globally disable ECC_Pawn collision (use peer IgnoreActorWhenMoving)
+        if is_cpp and any(tok in rel_low for tok in ("interaction", "paired", "grab", "vehicle")):
+            for m in re.finditer(r"SetCollisionResponseToChannel\s*\(\s*ECC_Pawn\s*,\s*ECR_Ignore\s*\)", clean):
+                ln = clean.count("\n", 0, m.start()) + 1
+                emit(
+                    "UE-INTERACT-002", "CRITICAL", "18_MapleInteraction", ln,
+                    "Global ECC_Pawn ECR_Ignore breaks third-party solid body collision (use symmetric IgnoreActorWhenMoving peer lease)",
+                    raw_lines[ln - 1],
+                )
+
+        # UE-INTERACT-003: Paired interaction IgnoreActorWhenMoving(..., true) must have symmetric release in same TU
+        if is_cpp and any(tok in rel_low for tok in ("interaction", "paired")):
+            if re.search(r"IgnoreActorWhenMoving\s*\([^)]*,\s*true\s*\)", clean):
+                if not re.search(r"IgnoreActorWhenMoving\s*\([^)]*,\s*false\s*\)|\bClearMoveIgnoreActors\s*\(", clean):
+                    m = re.search(r"IgnoreActorWhenMoving\s*\([^)]*,\s*true\s*\)", clean)
+                    ln = clean.count("\n", 0, m.start()) + 1 if m else 1
+                    emit(
+                        "UE-INTERACT-003", "MAJOR", "18_MapleInteraction", ln,
+                        "IgnoreActorWhenMoving(..., true) acquired without paired release (false / ClearMoveIgnoreActors) across 4-path exit",
+                        raw_lines[ln - 1],
+                    )
+
+        # =====================================================================
+        # CATEGORY 19: MapleFactions & Attitude Governance
+        # =====================================================================
+        # UE-FACTION-001: IFactionMemberInterface contract & authority-only faction mutation
+        if is_h and re.search(r"public\s+IFactionMemberInterface\b", clean):
+            if "GetFactionComponent_Implementation" not in clean:
+                m = re.search(r"public\s+IFactionMemberInterface\b", clean)
+                ln = clean.count("\n", 0, m.start()) + 1 if m else 1
+                emit(
+                    "UE-FACTION-001", "CRITICAL", "19_MapleFactions", ln,
+                    "Actor implements IFactionMemberInterface without GetFactionComponent_Implementation",
+                    raw_lines[ln - 1],
+                )
+        if is_cpp:
+            for fn in funcs:
+                if "::OnRep_" in fn["sig"] or "::BeginPlay" in fn["sig"]:
+                    body = "\n".join(clean_lines[fn["start_line"] - 1 : fn["end_line"]])
+                    m_fac = re.search(r"\b(?:AddFaction|RemoveFaction|AddReputation)\s*\(", body)
+                    if m_fac and "HasAuthority" not in body:
+                        ln = fn["start_line"] + body.count("\n", 0, m_fac.start())
+                        emit(
+                            "UE-FACTION-001", "CRITICAL", "19_MapleFactions", ln,
+                            f"Faction mutation `{m_fac.group(0)}` in lifecycle callback lacks HasAuthority() guard",
+                            raw_lines[ln - 1],
+                        )
+
+        # UE-FACTION-002: Combat/GAS must not hardcode player-vs-AI friendliness checks (use MapleFactions / IGenericTeamAgentInterface)
+        if is_cpp and any(d in rel_low for d in ("/combat/", "/abilitysystem/")) and not any(tok in rel_low for tok in ("faction", "team", "rule", "match")):
+            for m in re.finditer(
+                r"IsPlayerControlled\s*\(\s*\)\s*(?:==|!=)\s*[A-Za-z0-9_>\-\.]*IsPlayerControlled\s*\(\s*\)|"
+                r"Cast\s*<\s*A\w*PlayerCharacter\s*>\s*\([^)]+\)\s*&&\s*Cast\s*<\s*A\w*PlayerCharacter\s*>\s*\(",
+                clean,
+            ):
+                ln = clean.count("\n", 0, m.start()) + 1
+                emit(
+                    "UE-FACTION-002", "MAJOR", "19_MapleFactions", ln,
+                    "Hardcoded player-vs-AI friendliness check in combat (route via UMapleFactionFunctionLibrary::IsFriendly / IGenericTeamAgentInterface)",
+                    raw_lines[ln - 1],
+                )
+
+        # UE-FACTION-003: Header implementing IGenericTeamAgentInterface must override GetGenericTeamId
+        if is_h and re.search(r"public\s+IGenericTeamAgentInterface\b", clean):
+            if "GetGenericTeamId" not in clean:
+                m = re.search(r"public\s+IGenericTeamAgentInterface\b", clean)
+                ln = clean.count("\n", 0, m.start()) + 1 if m else 1
+                emit(
+                    "UE-FACTION-003", "MAJOR", "19_MapleFactions", ln,
+                    "Class implements IGenericTeamAgentInterface without overriding GetGenericTeamId()",
+                    raw_lines[ln - 1],
+                )
+
         # Auxiliary metrics
         if is_cpp and scope == "project":
             metrics["actor_scans_non_hot_runtime"] += len(re.findall(r"\b(?:TActorIterator|GetAllActorsOfClass)\b", clean))
@@ -1615,7 +1868,7 @@ def scan_repo(
 
     mode_str = "staged" if staged else (f"incremental({diff_base}:{diff_scope})" if diff_base else "full")
     return {
-        "schema_version": "6.0.0",
+        "schema_version": "6.1.0",
         "repo": str(repo),
         "mode": mode_str,
         "include_plugins": include_plugins,

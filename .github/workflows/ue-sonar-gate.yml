@@ -1,4 +1,4 @@
-name: UE5 Sonar v6.0 Governance & Reusable PR Gate
+name: UE5 Sonar v6.1 Governance & Reusable PR Gate
 
 on:
   push:
@@ -35,7 +35,7 @@ permissions:
 
 jobs:
   ue-sonar-v6:
-    name: UE5 Sonar v6.0 Self-Test (14 Categories) & Incremental Gate
+    name: UE5 Sonar v6.1 Self-Test (19 Categories / 98 Rules) & Incremental Gate
     runs-on: ubuntu-latest
     steps:
       - name: Checkout target repository
@@ -57,7 +57,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run 13-Category C++ & Asset/AnimBP IR Golden Sample Self-Tests
+      - name: Run 19-Category C++, Asset/Graph IR & Stage-1 T3D Golden Sample Self-Tests
         run: |
           TOOLKIT_DIR="ue-sonar"
           if [ "${{ github.repository }}" != "maplebreak/.github" ]; then

@@ -1,0 +1,29 @@
+Begin Object Class=/Script/Engine.Material Name="M_BadUberShader"
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw0"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw1"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw2"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw3"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw4"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw5"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw6"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw7"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionStaticSwitchParameter Name="Sw8"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionTextureSampleParameter2D Name="Tex0"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionTextureSampleParameter2D Name="Tex1"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionTextureSample Name="Tex2"
+   End Object
+   Begin Object Class=/Script/Engine.MaterialExpressionCustom Name="CustomHLSL_0"
+      Code="float a = 1.0;\nfloat b = 2.0;\nfloat c = 3.0;\nfloat d = 4.0;\nfloat e = 5.0;\nfloat f = 6.0;\nfloat g = 7.0;\nfloat h = 8.0;\nfloat i = 9.0;\nfloat j = 10.0;\nfloat k = 11.0;\nreturn a+b+c+d+e+f+g+h+i+j+k;"
+   End Object
+End Object

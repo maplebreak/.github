@@ -1,0 +1,31 @@
+Begin Object Class=/Script/Engine.AnimBlueprint Name="ABP_BadHostMain"
+   Begin Object Class=/Script/AnimGraph.AnimationGraph Name="AnimGraph"
+      Begin Object Class=/Script/AnimGraph.AnimGraphNode_LinkedAnimLayer Name="AnimGraphNode_LinkedAnimLayer_0"
+         Node=(Layer="Locomotion_Cycle")
+      End Object
+   End Object
+   Begin Object Name="EventGraph"
+      Begin Object Name="K2Node_Event_0"
+         EventReference=(MemberName="BlueprintUpdateAnimation")
+         CustomProperties Pin (PinName="then",Direction="EGPD_Output",LinkedTo=(K2Node_CallFunction_0 9999))
+      End Object
+      Begin Object Name="K2Node_CallFunction_0"
+         FunctionReference=(MemberName="GetAllActorsOfClass")
+      End Object
+      Begin Object Name="K2Node_CallFunction_1"
+         FunctionReference=(MemberName="LoadAsset_Blocking")
+      End Object
+      Begin Object Name="K2Node_CallFunction_2"
+         FunctionReference=(MemberName="GetVelocity")
+      End Object
+      Begin Object Name="K2Node_CallFunction_3"
+         FunctionReference=(MemberName="VSizeXY")
+      End Object
+      Begin Object Name="K2Node_CallFunction_4"
+         FunctionReference=(MemberName="IsFalling")
+      End Object
+      Begin Object Name="K2Node_DynamicCast_0"
+         TargetType="/Script/CoreUObject.Class'/Script/Game.HeroCharacter'"
+      End Object
+   End Object
+End Object

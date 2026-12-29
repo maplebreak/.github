@@ -1,5 +1,5 @@
 {
-  "schema_version": "6.0.0",
+  "schema_version": "6.1.0",
   "content_root": "/Game/HeroProject",
   "decode_graphs": true,
   "redirectors": [],
@@ -144,11 +144,16 @@
   ],
   "materials": [
     {
-      "pkg": "/Game/HeroProject/Materials/M_HeroBase",
+      "pkg": "/Game/HeroProject/Characters/Materials/M_HeroBase",
       "kind": "Material",
       "material_domain": "MD_SURFACE",
       "blend_mode": "BLEND_OPAQUE",
       "two_sided": false,
+      "used_with_skeletal_mesh": true,
+      "static_switch_count": 3,
+      "texture_sampler_count": 4,
+      "custom_hlsl_node_count": 0,
+      "max_custom_hlsl_lines": 0,
       "broken_deps": []
     },
     {
@@ -191,6 +196,8 @@
       "skeleton_missing": false,
       "play_length": 0.65,
       "blend_out_trigger_time": -1.0,
+      "has_root_motion_sequences": true,
+      "meta_data_classes": [],
       "notifies": [
         {
           "class": "AnimNotifyState_MeleeScan",
@@ -201,6 +208,39 @@
           "trigger_on_dedicated_server": true
         }
       ]
+    },
+    {
+      "pkg": "/Game/HeroProject/Animation/AM_Hero_JumpHeavy",
+      "skeleton_missing": false,
+      "play_length": 0.80,
+      "blend_out_trigger_time": -1.0,
+      "has_root_motion_sequences": false,
+      "meta_data_classes": ["AmpedMotionProfileMetaData"],
+      "motion_profile_segments": [
+        {
+          "section_name": "Default",
+          "start_time": 0.05,
+          "duration": 0.25,
+          "override_horizontal": true,
+          "horizontal_speed": 420.0,
+          "vertical_mode": "LaunchImpulse",
+          "vertical_speed": 320.0,
+          "suspend_gravity": false,
+          "slide_on_landing": true
+        },
+        {
+          "section_name": "Default",
+          "start_time": 0.35,
+          "duration": 0.20,
+          "override_horizontal": true,
+          "horizontal_speed": 180.0,
+          "vertical_mode": "Keep",
+          "vertical_speed": 0.0,
+          "suspend_gravity": false,
+          "slide_on_landing": true
+        }
+      ],
+      "notifies": []
     }
   ],
   "anim_sequences": [
@@ -219,7 +259,55 @@
       "broken_deps": []
     }
   ],
-  "data_assets": [],
+  "data_assets": [
+    {
+      "pkg": "/Game/HeroProject/Input/IS_HeroCombat",
+      "kind": "MapleInputSetupDataAsset",
+      "maple_input": { "has_input_mapping_context": true, "handlers_count": 12, "null_handler_count": 0 },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/Inventory/DA_Item_DragonClaw",
+      "kind": "MapleInventoryItemDataAsset",
+      "maple_inventory": { "fragments_count": 3, "null_fragment_count": 0 },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/Factions/DA_Faction_Heroes",
+      "kind": "NinjaFactionDataAsset",
+      "maple_faction": { "faction_tag_valid": true },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/HeroProject/GAS/DA_Hero_GASSetup",
+      "kind": "MapleGASDataAsset",
+      "maple_gas": { "abilities_count": 8, "null_ability_count": 0 },
+      "broken_deps": []
+    }
+  ],
+  "state_trees": [
+    {
+      "pkg": "/Game/HeroProject/AI/ST_HeroBot",
+      "schema_class": "StateTreeAIComponentSchema",
+      "schema_missing": false,
+      "state_count": 4,
+      "evaluator_count": 2,
+      "compiled_ok": true,
+      "broken_deps": []
+    }
+  ],
+  "levels": [
+    {
+      "pkg": "/Game/HeroProject/Maps/Arena_Clean",
+      "directional_shadow_caster_count": 1,
+      "max_contact_shadow_length": 0.0,
+      "skylight_captured_without_skydome": false,
+      "local_fog_volume_count": 2,
+      "lfv_zero_extinction_count": 0,
+      "lfv_playable_zone_overlap_count": 0,
+      "post_process_motion_blur_amount": 0.0
+    }
+  ],
   "audio": [
     {
       "pkg": "/Game/HeroProject/Audio/Combat/SFX_SwordHit",

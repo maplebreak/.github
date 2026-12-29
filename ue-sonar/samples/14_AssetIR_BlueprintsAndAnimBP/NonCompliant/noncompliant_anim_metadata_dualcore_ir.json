@@ -1,0 +1,73 @@
+{
+  "schema_version": "6.1.0",
+  "content_root": "/Game/BadMotion",
+  "redirectors": [],
+  "blueprints": [],
+  "anim_layer_interfaces": [],
+  "anim_blueprints": [],
+  "materials": [],
+  "vfx": [],
+  "textures": [],
+  "anim_montages": [
+    {
+      "pkg": "/Game/BadMotion/Animation/AM_Bad_DualHeadConflict",
+      "skeleton_missing": false,
+      "play_length": 0.70,
+      "blend_out_trigger_time": -1.0,
+      "has_root_motion_sequences": true,
+      "meta_data_classes": ["AmpedMotionProfileMetaData"],
+      "motion_profile_segments": [
+        {
+          "section_name": "Default",
+          "start_time": 0.10,
+          "duration": 0.25,
+          "override_horizontal": true,
+          "horizontal_speed": 300.0,
+          "vertical_mode": "Keep",
+          "vertical_speed": 0.0,
+          "suspend_gravity": false,
+          "slide_on_landing": false
+        }
+      ],
+      "notifies": []
+    },
+    {
+      "pkg": "/Game/BadMotion/Animation/AM_Bad_EmptyMetaData",
+      "skeleton_missing": false,
+      "play_length": 0.60,
+      "blend_out_trigger_time": -1.0,
+      "has_root_motion_sequences": false,
+      "meta_data_classes": ["AmpedMotionProfileMetaData"],
+      "motion_profile_segments": [],
+      "notifies": []
+    },
+    {
+      "pkg": "/Game/BadMotion/Animation/AM_Bad_OverlapAndOutOfBounds",
+      "skeleton_missing": false,
+      "play_length": 0.50,
+      "blend_out_trigger_time": -1.0,
+      "has_root_motion_sequences": false,
+      "meta_data_classes": ["AmpedMotionProfileMetaData"],
+      "motion_profile_segments": [
+        {
+          "section_name": "Default",
+          "start_time": 0.10,
+          "duration": 0.25
+        },
+        {
+          "section_name": "Default",
+          "start_time": 0.20,
+          "duration": 0.50
+        }
+      ],
+      "notifies": []
+    }
+  ],
+  "anim_sequences": [],
+  "data_tables": [],
+  "data_assets": [],
+  "state_trees": [],
+  "levels": [],
+  "audio": [],
+  "cook_graph": { "existing_packages": [], "ini_refs": [], "gameplay_cue_paths": [], "zero_referencer_assets": [] }
+}

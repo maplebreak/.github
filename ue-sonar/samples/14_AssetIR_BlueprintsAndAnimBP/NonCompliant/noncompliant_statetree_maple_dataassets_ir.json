@@ -1,0 +1,60 @@
+{
+  "schema_version": "6.1.0",
+  "content_root": "/Game/BadMapleAssets",
+  "redirectors": [],
+  "blueprints": [],
+  "anim_layer_interfaces": [],
+  "anim_blueprints": [],
+  "materials": [],
+  "vfx": [],
+  "textures": [],
+  "anim_montages": [],
+  "anim_sequences": [],
+  "data_tables": [],
+  "data_assets": [
+    {
+      "pkg": "/Game/BadMapleAssets/Input/IS_BadInput",
+      "kind": "MapleInputSetupDataAsset",
+      "maple_input": { "has_input_mapping_context": false, "handlers_count": 3, "null_handler_count": 1 },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/BadMapleAssets/Inventory/DA_BadEmptyItem",
+      "kind": "MapleInventoryItemDataAsset",
+      "maple_inventory": { "fragments_count": 0, "null_fragment_count": 0 },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/BadMapleAssets/Inventory/DA_BadNullFragmentItem",
+      "kind": "MapleInventoryItemDataAsset",
+      "maple_inventory": { "fragments_count": 2, "null_fragment_count": 1 },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/BadMapleAssets/Factions/DA_BadFaction",
+      "kind": "NinjaFactionDataAsset",
+      "maple_faction": { "faction_tag_valid": false },
+      "broken_deps": []
+    },
+    {
+      "pkg": "/Game/BadMapleAssets/GAS/DA_BadGASSetup",
+      "kind": "MapleGASDataAsset",
+      "maple_gas": { "abilities_count": 4, "null_ability_count": 1 },
+      "broken_deps": []
+    }
+  ],
+  "state_trees": [
+    {
+      "pkg": "/Game/BadMapleAssets/AI/ST_BadBot",
+      "schema_class": "",
+      "schema_missing": true,
+      "state_count": 0,
+      "evaluator_count": 0,
+      "compiled_ok": false,
+      "broken_deps": []
+    }
+  ],
+  "levels": [],
+  "audio": [],
+  "cook_graph": { "existing_packages": [], "ini_refs": [], "gameplay_cue_paths": [], "zero_referencer_assets": [] }
+}

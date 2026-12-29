@@ -1,0 +1,25 @@
+Begin Object Class=/Script/Engine.AnimBlueprint Name="ABP_HeroLocomotion"
+   ImplementedInterfaces(0)=(Interface="/Script/Engine.AnimBlueprintGeneratedClass'/Game/Hero/Animation/ALI_HeroLocomotion.ALI_HeroLocomotion_C'")
+   Begin Object Class=/Script/AnimGraph.AnimBlueprintExtension_PropertyAccess Name="AnimBlueprintExtension_PropertyAccess_0"
+   End Object
+   Begin Object Class=/Script/AnimGraph.AnimationGraph Name="AnimGraph"
+      Begin Object Class=/Script/AnimGraph.AnimGraphNode_Slot Name="AnimGraphNode_Slot_0"
+      End Object
+      Begin Object Class=/Script/AnimGraph.AnimGraphNode_Inertialization Name="AnimGraphNode_Inertialization_0"
+      End Object
+      Begin Object Class=/Script/AnimGraph.AnimGraphNode_LinkedAnimLayer Name="AnimGraphNode_LinkedAnimLayer_0"
+         Node=(Layer="Locomotion_Cycle")
+      End Object
+      Begin Object Class=/Script/AnimGraph.AnimGraphNode_StateMachine Name="AnimGraphNode_StateMachine_0"
+         OnUpdate=(MemberName="OnUpdateLocomotion")
+      End Object
+   End Object
+   Begin Object Class=/Script/AnimGraph.AnimationGraph Name="Locomotion_Cycle"
+   End Object
+   Begin Object Name="EventGraph"
+      Begin Object Class=/Script/BlueprintGraph.K2Node_Event Name="K2Node_Event_0"
+         EventReference=(MemberName="BlueprintUpdateAnimation")
+         EnabledState=Disabled
+      End Object
+   End Object
+End Object

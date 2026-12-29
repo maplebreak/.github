@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Pure-Python Read-Only T3D -> JSON IR Parser for UE5 Blueprints, AnimBlueprints & Materials (v6.1).
+
+Zero UE Editor dependency: imported both by Stage 1 (`ue_asset_ir_export.py` inside UnrealEditor-Cmd)
+and by Stage 2 (`ue_asset_sonar_scan.py --self-test`) so raw `.t3d` text parsing itself is directly
+unit-tested on materialized golden `.t3d` fixtures in CI without launching Unreal Engine.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any, Dict, List
+
+
+def extract_named_object_block(t3d: str, object_name: str) -> str:
+    """Extract the complete nested Begin Object ... End Object body for a named T3D object using depth tracking."""
+    pat = re.compile(rf'Begin Object(?: Class=[^\s]+)? Name="{re.escape(object_name)}"[^\n]*')
+    m = pat.search(t3d)
+    if not m:
+        return ""
+    lines = t3d[m.start() :].splitlines()
+    depth = 0
+    body_lines: List[str] = []
+    for idx, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped.startswith("Begin Object"):
+            depth += 1
+            if idx > 0:
+                body_lines.append(line)
+        elif stripped == "End Object":
+            depth -= 1
+            if depth <= 0:
+                break
+            body_lines.append(line)
+        else:
+            body_lines.append(line)
+    return "\n".join(body_lines)
+
+
+def extract_k2node_blocks(t3d: str, event_name: str) -> List[str]:
+    """Extract Begin Object ... End Object blocks matching a K2Node_Event MemberName."""
+    blocks: List[str] = []
+    for m in re.finditer(r'Begin Object(?: Class=[^\s]+)? Name="K2Node_Event_\d+"[^\n]*\n(.*?)End Object', t3d, re.S):
+        body = m.group(1)
+        if f'MemberName="{event_name}"' in body:
+            blocks.append(body)
+    return blocks
+
+
+def is_k2_event_active(event_body: str) -> bool:
+    if "EnabledState=Disabled" in event_body:
+        return False
+    # Event is active if its exec output pin ("then") is LinkedTo something
+    return bool(re.search(r'PinName="then"[^\n]*LinkedTo=\([^\)]+\)', event_body))
+
+
+def decode_blueprint_graph_t3d(t3d: str) -> Dict[str, Any]:
+    """Parse read-only T3D Blueprint text into structured Blueprint Graph IR."""
+    if not t3d:
+        return {"decoded": False}
+
+    tick_blocks = extract_k2node_blocks(t3d, "ReceiveTick")
+    active_tick = any(is_k2_event_active(b) for b in tick_blocks)
+
+    called_funcs = sorted(set(re.findall(r'FunctionReference=\([^\)]*MemberName="([^"]+)"', t3d)))
+    event_nodes = len(re.findall(r'Begin Object Class=/Script/BlueprintGraph\.K2Node_', t3d))
+
+    # Dynamic casts to concrete Character subclasses (excluding base engine Character)
+    cast_targets: List[str] = []
+    for m in re.finditer(r'TargetType="[^"]*\'([^\']+)\'"', t3d):
+        tgt = m.group(1)
+        short = tgt.split(".")[-1]
+        if ("Character" in short) and short not in ("Character", "ACharacter") and short not in cast_targets:
+            cast_targets.append(short)
+
+    calls_get_all = any(
+        fn in called_funcs for fn in ("GetAllActorsOfClass", "GetAllActorsWithInterface", "GetAllActorsWithTag")
+    )
+    calls_load_blocking = any(
+        fn in called_funcs for fn in ("LoadAsset_Blocking", "LoadClassAsset_Blocking", "TryLoad")
+    )
+    calls_play_montage = any(fn in called_funcs for fn in ("PlayAnimMontage", "Montage_Play"))
+    calls_set_input_mode = any(
+        fn in called_funcs
+        for fn in (
+            "SetInputMode_UIOnly",
+            "SetInputMode_UIOnlyEx",
+            "SetInputMode_GameOnly",
+            "SetInputMode_GameAndUI",
+            "SetInputMode_GameAndUIEx",
+        )
+    )
+    calls_delay_in_tick = active_tick and ("Delay" in called_funcs or "RetriggerableDelay" in called_funcs)
+
+    raw_umg_buttons = len(re.findall(r"Begin Object Class=/Script/UMG\.Button\b", t3d))
+    common_buttons = len(re.findall(r"CommonButtonBase|[A-Za-z_]\w*CommonButton", t3d))
+
+    return {
+        "decoded": True,
+        "active_event_tick": active_tick,
+        "event_graph_node_count": event_nodes,
+        "calls_get_all_actors": calls_get_all,
+        "calls_load_asset_blocking": calls_load_blocking,
+        "calls_play_anim_montage": calls_play_montage,
+        "calls_set_input_mode": calls_set_input_mode,
+        "calls_delay_in_tick": calls_delay_in_tick,
+        "casts_to_concrete_character": cast_targets,
+        "raw_umg_button_count": raw_umg_buttons,
+        "common_button_count": common_buttons,
+        "called_functions": called_funcs[:40],
+    }
+
+
+def decode_anim_blueprint_t3d(t3d: str) -> Dict[str, Any]:
+    """Parse read-only T3D AnimBlueprint text into structured AnimGraph + Linked Layer IR."""
+    if not t3d:
+        return {"decoded": False}
+
+    anim_graphs = sorted(set(re.findall(r'Begin Object Class=/Script/AnimGraph\.AnimationGraph Name="([^"]+)"', t3d)))
+    layer_graphs = [g for g in anim_graphs if g != "AnimGraph"]
+    linked_layer_names = sorted(set(re.findall(r'Layer="([^"]+)"', t3d)))
+
+    has_default_slot = bool(re.search(r"AnimGraphNode_Slot\b", t3d))
+    has_inertialization = bool(re.search(r"AnimGraphNode_Inertialization\b|AnimGraphNode_DeadBlending\b", t3d))
+    has_linked_node = bool(re.search(r"AnimGraphNode_LinkedAnimLayer\b|AnimGraphNode_LinkedAnimGraph\b", t3d))
+    has_prop_access = bool(re.search(r"AnimBlueprintExtension_PropertyAccess\b", t3d))
+    has_state_machine = bool(re.search(r"AnimGraphNode_StateMachine\b", t3d))
+
+    # Inspect BlueprintUpdateAnimation event activity
+    update_blocks = extract_k2node_blocks(t3d, "BlueprintUpdateAnimation")
+    active_bp_update = any(is_k2_event_active(b) for b in update_blocks)
+
+    # Extract full user EventGraph section via balanced depth tracking (excludes EvaluateGraphExposedInputs_*)
+    ev_txt = extract_named_object_block(t3d, "EventGraph")
+    ev_k2_nodes = len(re.findall(r'Begin Object(?: Class=[^\s]+)? Name="K2Node_(?!Event_)', ev_txt))
+
+    ev_funcs = sorted(set(re.findall(r'FunctionReference=\([^\)]*MemberName="([^"]+)"', ev_txt)))
+    anim_node_funcs = sorted(
+        set(
+            re.findall(
+                r'MemberName="((?:OnBecomeRelevant|OnUpdate|OnInitialUpdate)[A-Za-z0-9_]+)"',
+                t3d,
+            )
+        )
+    )
+
+    cast_targets: List[str] = []
+    for m in re.finditer(r'TargetType="[^"]*\'([^\']+)\'"', ev_txt):
+        short = m.group(1).split(".")[-1]
+        if ("Character" in short) and short not in ("Character", "ACharacter") and short not in cast_targets:
+            cast_targets.append(short)
+
+    ifaces: List[str] = []
+    for m in re.finditer(r'ImplementedInterfaces\([^)]*\)=\([^\n]*Interface="[^\"]*\'([^\']+)\'"', t3d):
+        pkg = m.group(1).split(".")[0]
+        if pkg not in ifaces:
+            ifaces.append(pkg)
+
+    return {
+        "decoded": True,
+        "anim_graphs": anim_graphs,
+        "implemented_layer_graphs": layer_graphs,
+        "linked_layer_names": linked_layer_names,
+        "implemented_interfaces_t3d": ifaces,
+        "has_default_slot": has_default_slot,
+        "has_inertialization": has_inertialization,
+        "has_linked_anim_layer_node": has_linked_node,
+        "has_property_access": has_prop_access,
+        "has_state_machine": has_state_machine,
+        "active_bp_update_animation": active_bp_update,
+        "bp_update_node_count": ev_k2_nodes,
+        "calls_get_all_actors": any(fn in ev_funcs for fn in ("GetAllActorsOfClass", "GetAllActorsWithInterface")),
+        "calls_load_asset_blocking": any(fn in ev_funcs for fn in ("LoadAsset_Blocking", "LoadClassAsset_Blocking")),
+        "casts_to_concrete_character": cast_targets,
+        "anim_node_functions": anim_node_funcs[:32],
+    }
+
+
+def decode_material_t3d(t3d: str) -> Dict[str, Any]:
+    """Parse read-only T3D Material text for shader permutation, sampler & inline HLSL governance (UE-RENDER)."""
+    if not t3d:
+        return {"decoded": False}
+
+    static_switches = len(re.findall(r"Begin Object Class=/Script/Engine\.MaterialExpressionStaticSwitchParameter\b", t3d))
+    texture_samplers = len(
+        re.findall(
+            r"Begin Object Class=/Script/Engine\.MaterialExpressionTextureSample(?:Parameter(?:2D|Cube|2DArray|SubUV)?)?\b",
+            t3d,
+        )
+    )
+    custom_blocks = re.findall(
+        r"Begin Object Class=/Script/Engine\.MaterialExpressionCustom\b[^\n]*\n(.*?)End Object",
+        t3d,
+        re.S,
+    )
+    max_custom_lines = 0
+    for blk in custom_blocks:
+        cm = re.search(r'Code="((?:[^"\\]|\\.)*)"', blk)
+        if cm:
+            code_str = cm.group(1).replace("\\r\\n", "\n").replace("\\n", "\n")
+            non_empty = [ln for ln in code_str.splitlines() if ln.strip()]
+            max_custom_lines = max(max_custom_lines, len(non_empty))
+
+    return {
+        "decoded": True,
+        "static_switch_count": static_switches,
+        "texture_sampler_count": texture_samplers,
+        "custom_hlsl_node_count": len(custom_blocks),
+        "max_custom_hlsl_lines": max_custom_lines,
+    }
